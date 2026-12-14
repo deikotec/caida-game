@@ -39,7 +39,7 @@ const puerto=Number(process.env.PORT||8301)
 const servidor=createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('X-Frame-Options','DENY')
- res.setHeader('Referrer-Policy','no-referrer')
+ res.setHeader('Referrer-Policy','strict-origin-when-cross-origin')
  res.setHeader('Cache-Control','no-store')
  function fallo(status,error){
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'})
