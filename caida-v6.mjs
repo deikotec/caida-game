@@ -5,6 +5,8 @@ import {randomInt,randomBytes,createPublicKey,verify} from 'node:crypto'
 // Google Identity Services solo necesita el identificador público de cliente web.
 const cliente=process.env.GOOGLE_CLIENT_ID||''
 const page=readFileSync('caida-v6.html','utf8').replace('__CLIENTE_GOOGLE__',/^[\w-]+\.apps\.googleusercontent\.com$/.test(cliente)?cliente:'')
+// Las láminas se guardan en la rama del juego y se sirven como WebP con caché.
+const arteMesa=new Map(['manos','avatares'].map(tipo=>['/arte/'+tipo+'-1.webp',Buffer.from(readFileSync('v6/'+tipo+'.b64','ascii'),'base64')]))
 const retos=new Map(),limites=new Map(),pases=new Map()
 setInterval(()=>{for(const tabla of [retos,limites,pases])for(const [k,v] of tabla)if(v.fin<Date.now())tabla.delete(k)},60000).unref()
 let llaves=[],vence=0
@@ -50,6 +52,11 @@ const servidor=createServer(async(req,res)=>{
   if(!['GET','HEAD','POST'].includes(req.method))return fallo(405,'Método inválido')
   const url=new URL(req.url,'https://'+req.headers.host)
   if(url.host!==req.headers.host||url.protocol!=='https:')return fallo(400,'Dirección inválida')
+  if(arteMesa.has(url.pathname)&&req.method!=='POST'){
+   const bin=arteMesa.get(url.pathname)
+   res.writeHead(200,{'Content-Type':'image/webp','Content-Length':bin.length,'Cache-Control':'public,max-age=31536000,immutable'})
+   return res.end(bin)
+  }
   // Google envía el token por POST. Nunca lo añadimos a la URL ni al almacenamiento del navegador.
   if(url.pathname==='/auth/google'){
    const volver=estado=>{res.writeHead(303,{Location:'/?google='+estado});res.end()}
