@@ -184,7 +184,7 @@ body:has(.board) header{display:none}body:has(.board) .felt{min-height:100svh}
 body:has(.salon){--noche:#041b20;--tinta:#08292c;--marfil:#fff6de;--oro:#ffcf72;--turno:#89f4cf;--info:#a4dffe;--alerta:#ff9b86;font-variant-numeric:tabular-nums}
 body:has(.salon) :is(header,.frame,#decor,.acceso){display:none!important}
 body:has(.salon) .felt{min-height:100dvh;background:radial-gradient(ellipse at 50% 37%,#104541,#08282c 55%,#03181e)}
-body:has(.salon) .partida{display:block;width:100%;margin:auto;max-width:1800px;padding:0}
+body .partida:has(#root .salon){display:block;width:100%;margin:auto;max-width:1800px;padding:0}
 body .partida:has(.salon) main{padding:0;margin:auto;max-width:1370px;min-width:0}
 #root .board.salon{color:var(--marfil);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(160px,1fr) auto auto;gap:clamp(5px,1.15dvh,18px);max-width:100%;height:100dvh;min-height:540px;padding:max(4px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font-family:system-ui,sans-serif}
 .salon button,#bitacora button,body:has(.salon) #lateral button,body:has(.salon) #modal button{min-width:48px;min-height:48px;touch-action:manipulation}
@@ -258,7 +258,7 @@ body .partida:has(.salon) main{padding:0;margin:auto;max-width:1370px;min-width:
  #root .salon .play button:hover:not(:disabled){transform:translateY(-6px)}
 }
 @media(min-width:1120px) and (min-height:620px){
- body .partida:has(.salon){display:grid;grid-template-columns:minmax(0,1fr) clamp(285px,23vw,370px);padding:0 2%;gap:16px}
+ body .partida:has(#root .salon){display:grid;grid-template-columns:minmax(0,1fr) clamp(285px,23vw,370px);padding:0 2%;gap:16px}
  body:has(.salon) #lateral:not([hidden]){display:flex;height:calc(100dvh - 40px);margin:20px 0;border-radius:22px;background:#061f23de}
  body:has(.salon) .evento{font-size:15px}
  body:has(.salon) .evento b{white-space:nowrap}
@@ -328,6 +328,26 @@ body .partida:has(.salon) main{padding:0;margin:auto;max-width:1370px;min-width:
 body:has(.salon) #avisoRival:not([hidden]){top:max(env(safe-area-inset-top),6px);max-width:95vw;padding:9px 18px;font-size:13px}
 body:has(.salon) #avisoRival strong{font-size:23px}
 @media(prefers-reduced-motion:reduce){.salon *{transition:none!important;animation:none!important}}
+/* Estados compactos, espera y participación con teclado. */
+#root[aria-busy] .salon .play button{cursor:wait;pointer-events:none}
+#root .salon.previa{display:flex;flex-direction:column;min-height:100dvh;height:auto}
+.salon.previa .elegir{margin:auto;min-width:0;width:100%;padding-block:12px}
+.salon.previa .relojMesa{display:inline-flex}
+.salon .notaMesa small{font:500 13px/1.35 system-ui;color:#b9d8d1;letter-spacing:normal;text-transform:none}
+.salon .boteMesa{white-space:nowrap}
+.salon .persona b{line-height:1.28}
+.salon .barajaMesa{margin-left:8px}
+.salon .registroMesa{margin-right:8px}
+.salon .campo .centro{line-height:1.25}
+@media(max-width:800px){.salon kbd,.salon .play kbd{display:none}.salon .barajaMesa,.salon .registroMesa{margin:0}.salon .mandos .rondaMesa{white-space:nowrap}.salon .boteMesa .coin{width:17px;height:17px;font-size:10px}}
+@media(max-width:355px){.salon .boteMesa .coin{display:none}.salon .mandos .rondaMesa{font-size:12px}.salon .local{padding:4px;gap:4px}.salon .local .retrato{display:none}.salon .avisoTurno .status{font-size:13px}}
+@media(max-height:520px) and (orientation:landscape){.salon.previa .baraja,.salon.previa .kicker{display:none}.salon.previa .elegir p,.salon.previa h2,.salon.previa .ordenes{margin:5px auto}.salon.previa .ordenes button{padding:6px 12px}}
+@media(min-width:1900px){.salon .persona b,.salon .datosMesa{font-size:23px}.salon .persona small,.salon .pieCampo,.salon .banda,.salon .notaMesa small{font-size:16px}}
+.salon .play button[aria-busy=true]{outline:3px solid var(--turno);outline-offset:2px;cursor:progress}
+.salon .play button[aria-busy=true]:after{content:"…";position:absolute;inset:auto 25% 35%;line-height:1.5;color:#092922;background:var(--turno);border-radius:8px}
+.salon .play button:active:not(:disabled){scale:.97}
+.salon .avisoTurno{animation:entradaTurno 180ms ease-out}
+@keyframes entradaTurno{from{opacity:.55;translate:0 3px}to{opacity:1;translate:0 0}}
 </style>
 <header><button class="brand" onclick="home()" id="logo"></button><nav id="nav"></nav><div id="account"></div></header>
 <div class="felt"><div class="frame"></div><div id="decor"></div><div class="partida"><main id="root"></main>
@@ -450,14 +470,14 @@ function cantoVista(g){
 // El jugador que echa decide sin conocer las cartas ni el orden del mazo.
 function eleccion(g){
  const yo=g.dealer===g.i,rival=g.names[g.dealer],sale=(g.dealer+1)%g.names.length,abre=sale===g.i?'Tú':g.names[sale]
- return `<div class="board"><div class="bar"><button onclick="leave()">← Salir</button><span>Mano ${g.num} · ${g.names.length>2?(g.duo?'En parejas':g.names.length+' jugadores'):g.score[g.i]+" a "+g.score[1-g.i]}</span><button onclick="rules()">Reglas</button></div>
+ return `<div class="board ${g.names.length>2?'salon previa':''}">${g.names.length>2?barraMesa(g):`<div class="bar"><button onclick="leave()">← Salir</button><span>Mano ${g.num} · ${g.names.length>2?(g.duo?'En parejas':g.names.length+' jugadores'):g.score[g.i]+" a "+g.score[1-g.i]}</span><button onclick="rules()">Reglas</button></div>`}
  <div class="elegir">${g.names.length>2?`<p class="yellow">${g.duo?"Tu pareja · "+g.names[(g.i+2)%4]:g.names.join(" · ")}</p>`:""}<div class="kicker">${g.num===1?'Sorteo inicial':'Nuevo reparto'}</div>
  <div class="baraja">${carta(-1)}${carta(-1)}${carta(-1)}</div>
  <h2>${yo?'Te toca echar la mesa':rival+' echa la mesa'}</h2>
  <p>${yo?'Elige la cuenta antes de descubrir las cuatro cartas.':'Esperando a que '+rival+' elija el orden…'}</p>
  <div class="ordenes">${[1,-1].map(o=>`<button ${yo?'':'disabled'} onclick="send('echar',{orden:${o}})"><b>${o===1?'Ascendente':'Descendente'}</b><span>${(o===1?[1,2,3,4]:[4,3,2,1]).map(n=>'<i>'+n+'</i>').join('')}</span></button>`).join('')}</div>
  <p>Cada coincidencia suma su valor. Si no hay ninguna,<br>${abre+(sale===g.i?' ganas':' gana')+' un punto.'}</p>
- <b class="yellow">${abre+(sale===g.i?' juegas':' juega')+' primero'}</b>${g.bot||g.practica?'':' · <span id="clock">'+g.left+'</span> s'}</div></div>`
+ <b class="yellow">${abre+(sale===g.i?' juegas':' juega')+' primero'}</b>${g.bot||g.practica?'':' · <span class="relojMesa"><b id="clock">'+g.left+'</b> s</span>'}</div></div>`
 }
 function marcar(i,n){
  const el=uno('#score'+i)
@@ -699,7 +719,9 @@ function presentar(antes,g){
  const inicio=!misma||antes.num!==g.num||antes.pendiente
  const reparto=!g.pendiente&&(g.win==null||antes?.pendiente&&g.echada)&&(inicio||antes.round!==g.round)
  if(!reparto&&!m){render();return}
- moviendo=true;root.inert=true
+ // El historial y el sonido siguen disponibles mientras vuelan las cartas.
+ moviendo=true;root.inert=g.names.length===2
+ if(!root.inert)root.setAttribute('aria-busy','true')
  return (async()=>{
   try{
    if(m){
@@ -723,7 +745,7 @@ function presentar(antes,g){
   finally{
    document.body?.classList?.remove('descubriendo')
    document.querySelectorAll('.vuelo').forEach(el=>el.remove())
-   root.inert=false;moviendo=false;calmaHasta=Date.now()+520
+   root.removeAttribute('aria-busy');root.inert=false;moviendo=false;calmaHasta=Date.now()+520
   }
  })()
 }
@@ -909,7 +931,7 @@ function sonidoMesa(){
 function barraMesa(g){
  return `<div class="mandos"><button aria-label="${g.win!=null?'Inicio':'Salir'}" title="Volver (Esc)" onclick="home()">${signoMesa('salir')}</button><i>Caída</i>
  <div class="rondaMesa"><b>Mano ${g.num}</b><span>${g.round?'Vuelta '+g.round+'/'+12/g.names.length:'Echada'}</span></div>
- <div class="boteMesa">${coin}${g.practica?'Práctica':g.bet*g.names.length||'Gratis'}</div>
+ <div class="boteMesa" title="Bote de la partida">${coin}${g.practica?'Práctica':g.bet*g.names.length||'Gratis'}</div>
  ${sonidoMesa()}<button title="Reglas (R)" aria-label="Reglas" onclick="rules()">${signoMesa('reglas')}</button></div>`
 }
 function mesaGrupo(g,gane){
@@ -921,12 +943,12 @@ function mesaGrupo(g,gane){
  const registro=`<button class="registroMesa" aria-label="Historial" title="Historial (H)" onclick="historyBox()">${signoMesa('historial')}<span>Historial</span><kbd>H</kbd></button>`
  const centro=g.t.map(c=>carta(c).replace('<svg','<svg data-carta="'+c+'" class="'+(c===g.last?'last':'')+'"')).join('')
  const mano=g.hand.map((c,k)=>`<button data-carta="${c}" ${turno?'':'disabled'} aria-keyshortcuts="${k+1}" aria-label="Jugar ${[1,2,3,4,5,6,7,10,11,12][c%10]} de ${['oros','copas','espadas','bastos'][Math.floor(c/10)]}" onclick="send('play',{card:${c}})">${carta(c)}<kbd>${k+1}</kbd></button>`).join('')
- const canto=g.song?`<div class="canto" title="Solo puntúa el canto más alto">✦ ${g.song[0]} · ${g.song[1]===24?'Victoria':g.song[1]+' pts'}</div>`:''
+ const canto=g.song?`<div class="canto" title="Solo puntúa el canto más alto">✦ ${g.song[0]} · ${g.song[1]===24?'Victoria':g.song[1]+(g.song[1]===1?' pt':' pts')}</div>`:''
  return `<div class="board salon ${turno&&!fin?'miTurno':''}">
  ${barraMesa(g)}
  <div class="oponentes">${lugar}</div>
  <div class="table campo">
-  <div class="banda"><div class="barajaMesa"><span id="mazo" class="${g.deck?'':'agotado'}">${carta(-1)}</span><b id="restan">${g.deck}</b></div><span id="resumen">${textoEvento(g.log[0])}</span>${registro}</div>
+  <div class="banda"><div class="barajaMesa" title="Cartas en el mazo"><span id="mazo" class="${g.deck?'':'agotado'}">${carta(-1)}</span><b id="restan">${g.deck}</b></div><span id="resumen">${textoEvento(g.log[0])}</span>${registro}</div>
   <div class="cartasMesa"><div class="cards centro" data-total="${g.t.length}">${centro||'Mesa vacía'}</div></div>
   <div class="pieCampo">${g.last!=null&&!fin?'◆ Última carta · '+[1,2,3,4,5,6,7,10,11,12][g.last%10]:'✦'}</div>
  </div>
@@ -938,13 +960,13 @@ function mesaGrupo(g,gane){
 // Se ignoran repeticiones, diálogos abiertos y acciones fuera de turno.
 document.addEventListener('keydown',e=>{
  const g=me.game
- if(!g?.names||g.names.length<3||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]')||moviendo||busy)return
+ if(!g?.names||g.names.length<3||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]'))return
  const letra=e.key.toLowerCase()
- if(letra==='escape')home()
+ if(letra==='escape'&&!moviendo)home()
  else if(letra==='h')historyBox()
  else if(letra==='r')rules()
  else if(letra==='m')uno('.mandos [aria-pressed]')?.click()
- else if(/^[123]$/.test(letra)&&!g.pendiente&&g.turn===g.i&&g.win==null)todos('.play button')[Number(letra)-1]?.click()
+ else if(/^[123]$/.test(letra)&&!g.pendiente&&!moviendo&&g.turn===g.i&&g.win==null)todos('.play button')[Number(letra)-1]?.click()
  else return
  e.preventDefault()
 })
@@ -1031,7 +1053,7 @@ function pintarMesa(){
  if(!g)return lobby()
  if(!g.names)return esperaSala(g)
  let i=g.i,j=(i+1)%g.names.length,my=g.turn===i,end=g.win!=null,grupo=g.names.length>2,gane=g.win===i||(g.duo&&g.win!=null&&g.win%2===i%2)
- if(g.pendiente&&!end){root.innerHTML=eleccion(g);return}
+ if(g.pendiente&&!end){root.innerHTML=eleccion(g);pintarTiempo(g.left);return}
  if(grupo){root.innerHTML=mesaGrupo(g,gane);pintarTiempo(g.left);return}
  const player=k=>'<div class="player"><b>'+avatar(g.looks[k])+' '+(k===i?'Tú':g.names[k])+'</b><span class="score" id="score'+k+'">'+g.score[k]+' / 24</span><span class="montoncito" id="pila'+k+'">'+carta(-1)+'</span><span>'+g.count[k]+' cartas</span>'+((grupo?k===i:k===j)?botonVoz():'')+'</div>'
  root.innerHTML=`<div class="board"><div class="bar"><button onclick="home()">← ${end?'Inicio':'Salir'}</button><span>Mano ${g.num} · ${g.round?'Vuelta '+g.round+'/'+(12/g.names.length):'Echada'}</span><b>${coin} Bote ${g.bet*g.names.length}</b><button onclick="rules()">Reglas</button></div>${player(j)+'<div class="enemy">'+rep(g.opp,()=>carta(-1,g.looks[j]))+insigniaRival(g)+'</div>'}<div class="table"><div class="bar"><span class="mazo"><span id="mazo" class="${g.deck?'':'agotado'}">${carta(-1)}</span>Mazo <b id="restan">${g.deck}</b></span><button id="resumen" class="yellow" onclick="historyBox()">${textoEvento(g.log[0])} ☰</button></div><div class="cards centro" data-total="${g.t.length}">${g.t.map(c=>carta(c).replace('<svg','<svg data-carta="'+c+'" class="'+(c===g.last?'last':'')+'"')).join('')||'Mesa vacía'}</div></div>${player(i)}<div class="status">${end?(gane?(g.duo?'¡Ganaron!':'¡Ganaste!'):g.duo?'Ganó la otra pareja':'Ganó '+g.names[g.win]):(my?'Tu turno · elige una carta':'Turno de '+g.names[g.turn])}${!end&&!g.bot?' · <span id="clock">'+g.left+'</span> s':''}</div>
@@ -1088,7 +1110,7 @@ function render(){
  $('leyenda').textContent=g.names.length>2?g.names.map((n,k)=>g.i===k?'Tú':n).join(' · '):'Tú · '+g.names[1-g.i]
  rellenar($('cronica'),g,false,nueva)
  const ult=textoEvento(g.log.find(x=>textoEvento(x).includes(' juega '))||g.log[0])
- if(g.names.length===2||g.pendiente)root.insertAdjacentHTML('beforeend','<button class="acceso" onclick="historyBox()"><b>☷ Historial</b><span>'+ult+'</span><i>⌃</i></button>')
+ if(g.names.length===2)root.insertAdjacentHTML('beforeend','<button class="acceso" onclick="historyBox()"><b>☷ Historial</b><span>'+ult+'</span><i>⌃</i></button>')
  actualizarHistorial()
 }
 
@@ -1266,10 +1288,18 @@ function robot(g){
  }
 }
 
+// Si llega un toque durante el sondeo se conserva solo el primero de la misma revisión.
+let sondeo=false,pendienteLocal=null
 async function send(op,data={}){
- if(moviendo||busy)return
+ if(moviendo)return
+ if(busy){
+  if(sondeo&&me.game?.names?.length>2&&['play','echar'].includes(op)&&!pendienteLocal)pendienteLocal={op,data,rev:me.game.rev,code:me.game.code}
+  return
+ }
  if(op==='state'&&me.game?.bot&&Date.now()<calmaHasta)return
- busy=true
+ busy=true;sondeo=op==='state'
+ const botonEnviado=op==='play'&&me.game?.names?.length>2?todos('.play button').find(b=>Number(b.dataset.carta)===data.card):null
+ if(botonEnviado)botonEnviado.setAttribute('aria-busy','true')
  try{
  let v=practica?practica(op,data):await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,bet,plazas:4,compacto:!!me.game?.names,code:me.game?.code,rev:me.game?.rev,...data})})).json()
  if(v.error){
@@ -1282,7 +1312,12 @@ async function send(op,data={}){
  if(invitacion&&['login','correo','google'].includes(op)&&me.name&&!me.guest)mostrarInvitacion()
  if(data.item)tienda(catalogo.find(x=>x[1]===data.item)[0])}
  else if(v.game)pintarTiempo(v.game.left)
- }catch(e){toast('Error de conexión. Vuelve a intentarlo.')}finally{busy=false}
+ }catch(e){toast('Error de conexión. Vuelve a intentarlo.')}finally{
+  botonEnviado?.removeAttribute('aria-busy')
+  busy=false;sondeo=false
+  const p=pendienteLocal;pendienteLocal=null
+  if(p&&me.game?.code===p.code&&me.game.rev===p.rev&&me.game.win==null&&me.game.turn===me.game.i)send(p.op,p.data)
+ }
 }
 // Resuelve el retorno antes de pedir el estado para no perder la solicitud si la mesa está ocupada.
 async function arrancar(){
