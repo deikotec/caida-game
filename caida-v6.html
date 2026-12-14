@@ -165,6 +165,21 @@ body:has(.board) header{display:none}body:has(.board) .felt{min-height:100svh}
 .esperaSala .claveSala{background:#002426;border:1px dashed #e2bd78a8;border-radius:15px;display:block;padding:17px 4px;margin:12px auto 16px}
 .claveSala span{display:block;font:600 14px system-ui;letter-spacing:0;color:#a6f1db;margin-top:8px}
 #tiempoSala{font-variant-numeric:tabular-nums}
+/* Los cuatro puestos conservan el orden de salida incluso en pantallas estrechas. */
+#formato{display:block;width:100%;margin:12px auto;padding:13px 8px;background:#04292a;color:#ffdc91;border:1px solid #dcbf7b88;border-radius:12px;font-size:16px}
+#ayudaModo,.esperaSala .ocupacion{font-size:14px;line-height:1.45;color:#acf4dc}
+.puestos{display:flex;justify-content:center;gap:6px;grid-column:2;margin:7px auto;width:100%;max-width:620px}
+.puesto{flex:1;min-width:0;max-width:200px;background:#032626c9;border:1px solid #ffffff26;border-radius:12px;padding:5px 1px;color:#c3dfd8;font:12px/1.35 system-ui}
+.puesto.aliado{color:#8bf9da;background:#0a514f}
+.puesto.activo{border-color:#ffcf61;box-shadow:0 0 0 1px #ffcf61}
+.puesto b{display:flex;align-items:center;justify-content:center;gap:4px;color:#fff4d8}
+.puesto b span:last-child{max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.puesto .retrato{height:21px;width:21px;flex-shrink:0}
+.dorsos{height:clamp(28px,5vh,48px);display:flex;justify-content:center;margin:3px 0}
+.dorsos svg{height:100%;width:auto;margin:0 -2px}
+.avisoPuesto,.puesto strong{color:#ffdc84}
+@media(max-width:440px){.puesto{font-size:11px}.puestos{gap:4px}.puesto .retrato{height:17px;width:17px}.puesto.aliado strong{display:inline-block}}
+@media(orientation:landscape) and (max-height:520px){.puesto{font-size:10px}.dorsos{height:21px}.puestos{margin:0 auto}}
 </style>
 <header><button class="brand" onclick="home()" id="logo"></button><nav id="nav"></nav><div id="account"></div></header>
 <div class="felt"><div class="frame"></div><div id="decor"></div><div class="partida"><main id="root"></main>
@@ -220,7 +235,7 @@ function cambiarVoz(b){
  b.outerHTML=botonVoz()
 }
 function resultadoCanto(m){
- return m.puntos===24?'Victoria inmediata':m.puntos?'+'+m.puntos+(m.puntos===1?' punto':' puntos'):'0 puntos · Tu canto gana'
+ return m.puntos===24?'Victoria inmediata':m.puntos?'+'+m.puntos+(m.puntos===1?' punto':' puntos'):'Sin puntos · Otro canto gana'
 }
 function insigniaRival(g){
  const c=g.anuncios?.[1-g.i]
@@ -286,15 +301,15 @@ function cantoVista(g){
 }
 // El jugador que echa decide sin conocer las cartas ni el orden del mazo.
 function eleccion(g){
- const yo=g.dealer===g.i,rival=g.names[1-g.i]
- return `<div class="board"><div class="bar"><button onclick="leave()">← Salir</button><span>Mano ${g.num} · ${g.score[g.i]} a ${g.score[1-g.i]}</span><button onclick="rules()">Reglas</button></div>
- <div class="elegir"><div class="kicker">${g.num===1?'Sorteo inicial':'Nuevo reparto'}</div>
+ const yo=g.dealer===g.i,rival=g.names[g.dealer],sale=(g.dealer+1)%g.names.length,abre=sale===g.i?'Tú':g.names[sale]
+ return `<div class="board"><div class="bar"><button onclick="leave()">← Salir</button><span>Mano ${g.num} · ${g.names.length>2?(g.duo?'En parejas':g.names.length+' jugadores'):g.score[g.i]+" a "+g.score[1-g.i]}</span><button onclick="rules()">Reglas</button></div>
+ <div class="elegir">${g.names.length>2?`<p class="yellow">${g.duo?"Tu pareja · "+g.names[(g.i+2)%4]:g.names.join(" · ")}</p>`:""}<div class="kicker">${g.num===1?'Sorteo inicial':'Nuevo reparto'}</div>
  <div class="baraja">${carta(-1)}${carta(-1)}${carta(-1)}</div>
  <h2>${yo?'Te toca echar la mesa':rival+' echa la mesa'}</h2>
  <p>${yo?'Elige la cuenta antes de descubrir las cuatro cartas.':'Esperando a que '+rival+' elija el orden…'}</p>
  <div class="ordenes">${[1,-1].map(o=>`<button ${yo?'':'disabled'} onclick="send('echar',{orden:${o}})"><b>${o===1?'Ascendente':'Descendente'}</b><span>${(o===1?[1,2,3,4]:[4,3,2,1]).map(n=>'<i>'+n+'</i>').join('')}</span></button>`).join('')}</div>
- <p>Cada coincidencia suma su valor. Si no hay ninguna,<br>${yo?rival+' gana un punto.':'ganas un punto.'}</p>
- <b class="yellow">${yo?rival+' juega primero':'Tú juegas primero'}</b>${g.bot?'':' · <span id="clock">'+g.left+'</span> s'}</div></div>`
+ <p>Cada coincidencia suma su valor. Si no hay ninguna,<br>${abre+(sale===g.i?' ganas':' gana')+' un punto.'}</p>
+ <b class="yellow">${abre+(sale===g.i?' juegas':' juega')+' primero'}</b>${g.bot?'':' · <span id="clock">'+g.left+'</span> s'}</div></div>`
 }
 function marcar(i,n){
  const el=uno('#score'+i)
@@ -306,7 +321,7 @@ function marcar(i,n){
 async function abrirVista(g,mesa,origen,contador){
  const e=g.echada,estado=uno('.status'),resumen=uno('#resumen')
  const anterior=estado.innerHTML,logFinal=resumen.textContent
- const quien=g.dealer===g.i?'Tú':g.names[g.dealer],siguiente=g.dealer===g.i?g.names[1-g.i]:'Tú'
+ const quien=g.dealer===g.i?'Tú':g.names[g.dealer],proximo=(g.dealer+1)%g.names.length,siguiente=proximo===g.i?'Tú':g.names[proximo]
  const fin=uno('.resultado')
  if(fin)fin.style.visibility='hidden'
  let puntos=e.base.slice()
@@ -328,12 +343,13 @@ async function abrirVista(g,mesa,origen,contador){
   }else await pausa(95)
  }
  if(!e.total){
-  puntos[1-g.dealer]++;marcar(1-g.dealer,puntos[1-g.dealer])
+  puntos[proximo]++;marcar(proximo,puntos[proximo])
   estado.textContent='Mala echada · '+siguiente+' +1'
  }else estado.textContent='Echada · '+quien+' +'+e.total
  await pausa(860)
  mesa.forEach(el=>el.classList.remove('acierto'))
  resumen.textContent=logFinal
+ g.score.forEach((v,i)=>uno("#score"+i).textContent=v+" / 24")
  estado.innerHTML=anterior
  if(fin)fin.style.visibility=''
 }
@@ -343,7 +359,12 @@ async function repartirVista(g,inicio){
  const mazo=uno('#mazo'),origen=punto(mazo),mesa=todos('.centro>svg'),yo=todos('.play button'),otro=todos('.enemy svg')
  const apertura=inicio&&g.echada&&g.round<=1
  const pasos=inicio&&!apertura?mesa.slice():[]
- for(let k=0;k<Math.max(yo.length,otro.length);k++){
+ if(g.names.length>2){
+  const montones=g.names.map((_,j)=>j===g.i?yo:todos('#dorso'+j+' svg'))
+  for(let k=0;k<3;k++)for(let j=0;j<g.names.length;j++){
+   const el=montones[(g.turn+j)%g.names.length][k];if(el)pasos.push(el)
+  }
+ }else for(let k=0;k<Math.max(yo.length,otro.length);k++){
   pasos.push(...(g.turn===g.i?[yo[k],otro[k]]:[otro[k],yo[k]]).filter(Boolean))
  }
  const aviso=uno('.canto')
@@ -445,7 +466,7 @@ async function golpeJugador(m,mia,tomas,tirada,destino){
  const arriba={x:fin.x+signo*ancho*.23,y:fin.y+signo*Math.min(alto*.105,ancho*.85),w:ancho*1.38}
  const brazo=document.createElement('div')
  brazo.className='brazoMesa'
- brazo.innerHTML=dibujarMano(mia)
+ brazo.innerHTML=dibujarMano(mia,me.game.looks[m.i])
  const primera=ficha(tomas[0].c,base)
  primera.style.zIndex='101';tirada.style.zIndex='102'
  tomas[0].el.style.visibility='hidden'
@@ -487,7 +508,7 @@ async function golpeJugador(m,mia,tomas,tirada,destino){
 
 async function jugadaVista(g,m){
  const mia=m.i===g.i
- const origen=mia?uno('.play [data-carta="'+m.c+'"]'):uno('.enemy svg:last-child')
+ const origen=mia?uno('.play [data-carta="'+m.c+'"]'):uno(g.names.length>2?'#dorso'+m.i+' svg:last-child':'.enemy svg:last-child')
  if(!origen)return
  const p=punto(origen),mesa=uno('.centro')
  const estadoTurno=uno('.status')
@@ -649,7 +670,7 @@ let me={},bet=0,busy=false,stamp='',timer
 const coin='<span class="coin">★</span>',modal=$('modal'),root=$('root')
 function toast(t){let x=$('msg');x.textContent=t;x.showPopover();clearTimeout(timer);timer=setTimeout(()=>x.hidePopover(),3500)}
 function box(t,b){modal.innerHTML='<button class="x" aria-label="Cerrar" onclick="modal.close()">×</button><h2>'+t+'</h2>'+b;modal.showModal()}
-function rules(){box('Cómo jugar','<div class="rules"><p><b>Gana con 24 puntos.</b> Dos jugadores, cuatro cartas en mesa y tres por mano. Los palos no influyen. El sorteo decide quién echa la primera mesa. Elige 1, 2, 3, 4 o 4, 3, 2, 1. Cada coincidencia suma su valor. Sin aciertos, el siguiente gana un punto y abre el juego. Tras la echada juega primero quien no repartió.</p><p><b>Toca una carta.</b> Si coincide con otra de la mesa recoges ambas y arrastras los valores consecutivos superiores. Después del 7 van 10, 11 y 12. Si no coincide se queda en la mesa.</p><p><b>¡Caída!</b> Iguala la última carta suelta del rival, marcada en amarillo. Del 1 al 7 ganas 1 punto. El 10, 11 y 12 dan 2, 3 y 4. Vaciar la mesa con cartas en el mazo suma 4 más.</p><p><b>Canto automático.</b> Se comparan las dos manos al repartir. Ronda (par) vale como una caída. Patrulla (tres seguidas) da 6, vigía (par y número vecino) 7 y registro (1, 11, 12) 8. Solo cobra el canto más alto, al lanzar su dueño la primera carta. En Patrulla gana la secuencia más alta y en Ronda el par más alto. En Vigía se compara el par y después la carta vecina. En empate exacto gana quien juega primero. Trivilín (tres iguales) gana de inmediato.</p><p><b>Conteo.</b> La última captura se lleva el resto. Cada carta por encima de 20 suma un punto. Se alterna el reparto hasta ganar.</p><p><b>Apuestas virtuales.</b> Cada jugador reserva su apuesta y quien gana cobra el bote. Abandonar o agotar 120 segundos en línea implica perder. Sin dinero real ni canjes.</p><a href="https://www.cartasvenezolanas.com/reglas" target="_blank" rel="noopener">Referencia de la variante caraqueña ↗</a></div>')}
+function rules(){box('Cómo jugar','<div class="rules"><p><b>Gana con 24 puntos.</b> De dos a cuatro jugadores, cuatro cartas en mesa y tres por mano. Los palos no influyen. El sorteo decide quién echa la primera mesa. Elige 1, 2, 3, 4 o 4, 3, 2, 1. Cada coincidencia suma su valor. Sin aciertos, el siguiente gana un punto y abre el juego. Abre quien sigue al repartidor. En parejas se alternan los equipos y se comparten puntos y capturas. En el modo contra dos IA eres compañero de tu invitado.</p><p><b>Toca una carta.</b> Si coincide con otra de la mesa recoges ambas y arrastras los valores consecutivos superiores. Después del 7 van 10, 11 y 12. Si no coincide se queda en la mesa.</p><p><b>¡Caída!</b> Iguala la última carta suelta del rival, marcada en amarillo. Del 1 al 7 ganas 1 punto. El 10, 11 y 12 dan 2, 3 y 4. Vaciar la mesa con cartas en el mazo suma 4 más.</p><p><b>Canto automático.</b> Se comparan todas las manos del reparto. Ronda (par) vale como una caída. Patrulla (tres seguidas) da 6, vigía (par y número vecino) 7 y registro (1, 11, 12) 8. Solo cobra el canto más alto, al lanzar su dueño la primera carta. En Patrulla gana la secuencia más alta y en Ronda el par más alto. En Vigía se compara el par y después la carta vecina. En empate exacto gana quien juega primero. Trivilín (tres iguales) gana de inmediato.</p><p><b>Conteo.</b> La última captura se lleva el resto. Cada carta sobre la cuota da un punto. En duelo y parejas son 20 por lado. Con tres jugadores son 13, 14 y 13 en orden de salida, con cuatro individuales son 10 por persona. Hay 6, 4 o 3 repartos según jueguen 2, 3 o 4. En salas de 3 y 4 la caída no cruza repartos. Si varios llegan a 24 en el conteo, gana el mayor marcador y en empate quien salga antes. La echada pasa al siguiente.</p><p><b>Apuestas virtuales.</b> Cada jugador reserva su apuesta y quien gana cobra el bote. En parejas se divide por igual. Si alguien abandona, pierde su equipo. En individual gana el rival con más puntos y en empate decide el orden de salida. Abandonar o agotar 120 segundos en línea implica perder. Sin dinero real ni canjes.</p><a href="https://www.cartasvenezolanas.com/reglas" target="_blank" rel="noopener">Referencia de la variante caraqueña ↗</a></div>')}
 // El jugador puede seguir entrando con su apodo de la versión anterior.
 const clienteGoogle='__CLIENTE_GOOGLE__'
 // Una sola carga de Google para todos los formularios.
@@ -706,18 +727,40 @@ function auth(reg=false,link=false){
  }
 }
 function home(){if(moviendo||busy)return;if(me.game?.win!=null){delete me.game;stamp='';render()}else if(me.game)leave();else modal.close()}
-function leave(){if(moviendo||busy)return;box(me.game.names?'¿Abandonar partida?':'¿Cancelar búsqueda?','<p>'+(me.game.names?'Perderás la partida y la apuesta.':'Recuperarás tu apuesta completa.')+'</p><button class="gold" onclick="send(\'leave\')">Confirmar</button><button onclick="modal.close()">Volver</button>')}
+function leave(){if(moviendo||busy)return;box(me.game.names?'¿Abandonar partida?':'¿Salir de la sala?','<p>'+(me.game.names?'Perderás la partida y la apuesta.':'Recuperarás tu apuesta completa. Si creaste la sala, se cerrará para todos.')+'</p><button class="gold" onclick="send(\'leave\')">Confirmar</button><button onclick="modal.close()">Volver</button>')}
 // Las invitaciones solo preparan la mesa. El servidor valida el saldo, la sala y el importe al confirmar.
+// Cada opción fija el número de invitados y el orden de los equipos.
+const formatos={duelo:'2 · Uno contra uno',aliados:'4 · Tú y un amigo contra 2 IA',tres:'3 · Todos contra todos',parejas:'4 · Dos parejas',cuatro:'4 · Todos contra todos'}
+const explicarModo=m=>({duelo:'Invita a un amigo.',aliados:'Tu amigo y tú comparten puntos contra Cacao IA y Mango IA.',tres:'Invita a dos amigos. Cada uno suma sus puntos.',parejas:'Invita a tres amigos. El primer invitado es rival, el segundo es tu compañero y el tercero es rival.',cuatro:'Invita a tres amigos. Cada uno suma sus puntos.'})[m]
+function elegirSala(){
+ box('Crear sala privada',`<label for="formato">Jugadores y equipos</label><select id="formato" onchange="$('ayudaModo').textContent=explicarModo(this.value)">${Object.entries(formatos).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')}</select><p id="ayudaModo">${explicarModo('duelo')}</p><p>Apuesta por jugador</p><div class="tabs">${chips()}</div><button class="mint" onclick="send('room',{modo:$('formato').value})">Crear y compartir</button><button onclick="start(false)">Volver</button>`)
+}
+function puestos(g){
+ // Desde el asiento propio, el compañero queda en la posición central.
+ const orden=g.names.map((_,k)=>(g.i+1+k)%g.names.length).slice(0,-1)
+ return '<div class="puestos">'+orden.map(j=>{
+  const aliado=g.duo&&j===(g.i+2)%4,c=g.anuncios?.[j]
+  return `<section class="puesto ${g.turn===j&&g.win==null?'activo':''} ${aliado?'aliado':''}">
+   <b>${avatar(g.looks[j])}<span>${g.names[j]}</span></b>
+   <div>${aliado?'Tu pareja · ':''}<strong id="score${j}">${g.score[j]} / 24</strong></div>
+   <div class="dorsos" id="dorso${j}">${rep(g.tamanos[j],()=>carta(-1,g.looks[j]))}</div>
+   <span id="pila${j}">${g.count[j]} cartas</span>
+   ${c?'<div class="avisoPuesto">'+c.canto+' +'+c.puntos+'</div>':''}</section>`
+ }).join('')+'</div>'
+}
+function resumenGrupo(g){
+ return g.names.map((n,i)=>(i===g.i?'Tú':n)+' '+g.score[i]).join(' · ')
+}
 function leerSala(valor){
  const t=valor.trim()
  if(/^[a-f0-9]{8}$/i.test(t))return {code:t.toUpperCase(),bet}
  try{
   const u=new URL(t),c=u.searchParams.get('sala')||'',b=u.searchParams.get('apuesta')
-  if(u.origin===location.origin&&u.pathname==='/'&&/^[a-f0-9]{8}$/i.test(c)&&['0','50','100','250'].includes(b))return {code:c.toUpperCase(),bet:Number(b)}
+  if(u.origin===location.origin&&u.pathname==='/'&&/^[a-f0-9]{8}$/i.test(c)&&['0','50','100','250'].includes(b))return {code:c.toUpperCase(),bet:Number(b),modo:Object.hasOwn(formatos,u.searchParams.get('modo'))?u.searchParams.get('modo'):'duelo'}
  }catch{}
  return null
 }
-const enlaceSala=g=>location.origin+'/?sala='+g.code+'&apuesta='+g.bet
+const enlaceSala=g=>location.origin+'/?sala='+g.code+'&apuesta='+g.bet+'&modo='+(g.modo||'duelo')
 const precioSala=b=>b?b+' monedas por jugador':'Partida gratis'
 let invitacion=null
 function mostrarInvitacion(){
@@ -725,7 +768,7 @@ function mostrarInvitacion(){
  if(!s)return
  if(me.game){if(me.game.code!==s.code)toast('Ya tienes una mesa abierta. Vuelve a abrir el enlace al terminar.');invitacion=null;return}
  const dentro=me.name&&!me.guest
- box('Invitación a jugar',`<p class="claveSala">${s.code}</p><p>${precioSala(s.bet)}</p>${dentro?'<button class="mint" onclick="entrarSala()">Unirme'+(s.bet?' por '+s.bet+' monedas':' gratis')+'</button>':'<p>Entra en tu cuenta para confirmar la invitación.</p><button class="mint" onclick="auth()">Iniciar sesión</button><button class="outline" onclick="auth(true)">Crear cuenta</button>'}<button onclick="modal.close()">Ahora no</button>`)
+ box('Invitación a jugar',`<p class="claveSala">${s.code}</p><p>${formatos[s.modo]}<br>${precioSala(s.bet)}</p>${dentro?'<button class="mint" onclick="entrarSala()">Unirme'+(s.bet?' por '+s.bet+' monedas':' gratis')+'</button>':'<p>Entra en tu cuenta para confirmar la invitación.</p><button class="mint" onclick="auth()">Iniciar sesión</button><button class="outline" onclick="auth(true)">Crear cuenta</button>'}<button onclick="modal.close()">Ahora no</button>`)
  modal.onclose=()=>{if(!modal.open){invitacion=null;modal.onclose=null}}
 }
 function entrarSala(){
@@ -754,24 +797,24 @@ async function copiarSala(link=false){
 async function compartirSala(){
  const g=me.game
  if(!g||g.names)return
- try{await navigator.share({title:'Caída Criolla',text:'¡Juguemos Caída! Sala '+g.code+' · '+precioSala(g.bet)+'.',url:enlaceSala(g)})}
+ try{await navigator.share({title:'Caída Criolla',text:'¡Juguemos Caída! Sala '+g.code+' · '+formatos[g.modo]+' · '+precioSala(g.bet)+'.',url:enlaceSala(g)})}
  catch(e){if(e.name!=='AbortError'&&me.game?.code===g.code)copiarSala(true)}
 }
 function esperaSala(g){
  // Actualizar únicamente el reloj evita interrumpir una pulsación al consultar el estado.
  const reloj=$('tiempoSala'),t=Math.max(0,g.left),resto=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
- if(reloj&&reloj.dataset.codigo===g.code){reloj.textContent=resto;return}
- root.innerHTML=`<section class="esperaSala"><div class="kicker">Esperando rival</div><h2>${g.quick?'Buscando partida…':'Invita a un amigo'}</h2><p>${precioSala(g.bet)}</p>
+ if(reloj&&reloj.dataset.codigo===g.code+g.rev){reloj.textContent=resto;return}
+ root.innerHTML=`<section class="esperaSala"><div class="kicker">Esperando rival</div><h2>${g.quick?'Buscando partida…':g.cupos>2?'Sala privada':'Invita a un amigo'}</h2><p>${precioSala(g.bet)}</p>${g.espera?`<strong class="yellow">${formatos[g.modo]}</strong><p class="ocupacion">${g.presentes} de ${g.cupos} personas · ${g.espera.join(' · ')}<br>${g.modo==='parejas'?'Equipo A · '+g.espera[0]+' + '+(g.espera[2]||'pendiente')+'<br>Equipo B · '+(g.espera[1]||'pendiente')+' + pendiente':g.modo==='aliados'?'Cacao IA y Mango IA están listos.':''}</p>`:''}
  ${g.quick?'':`<button class="claveSala" aria-label="Copiar código ${g.code}" onclick="copiarSala()">${g.code}<span>Copiar código</span></button>
  ${navigator.share?'<button class="mint" onclick="compartirSala()">Compartir invitación</button>':''}
  <button class="${navigator.share?'outline':'mint'}" onclick="copiarSala(true)">Copiar enlace</button>`}
- <p>${g.quick?'Tiempo restante':'La sala caduca en'} <b class="yellow" id="tiempoSala" data-codigo="${g.code}">${resto}</b></p><button onclick="leave()">${g.quick?'Cancelar búsqueda':'Cancelar sala'}</button></section>`
+ <p>${g.quick?'Tiempo restante':'La sala caduca en'} <b class="yellow" id="tiempoSala" data-codigo="${g.code+g.rev}">${resto}</b></p><button onclick="leave()">${g.quick?'Cancelar búsqueda':'Cancelar sala'}</button></section>`
 }
 function chips(){return [0,50,100,250].map(n=>'<button class="chip '+(n===bet?'sel':'')+'" onclick="bet='+n+';document.querySelectorAll(\'.tabs\').forEach(t=>t.innerHTML=chips())">'+(n?coin+n:'Gratis')+'</button>').join('')}
 async function start(ai){
  if((!ai||bet)&&(!me.name||me.guest))return auth(true)
  if(ai){if(!me.name)await send('guest');if(me.name)send('bot');return}
- box('Multijugador',`<p>Apuesta por jugador</p><div class="tabs">${chips()}</div><button class="mint" onclick="send('room')">Crear sala privada</button><p>Comparte un enlace o un código con tu amigo.</p><form id="join"><input required maxlength="500" placeholder="Pega el código o enlace" aria-label="Código o enlace de sala" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="gold">Unirme a la mesa</button></form><hr style="border:0;border-top:1px solid #fff3;margin:18px 0"><button class="outline" onclick="send('quick')">Buscar rival al azar</button>`)
+ box('Multijugador',`<p>Apuesta por jugador</p><div class="tabs">${chips()}</div><button class="mint" onclick="elegirSala()">Crear sala privada</button><p>Comparte un enlace o un código con tu amigo.</p><form id="join"><input required maxlength="500" placeholder="Pega el código o enlace" aria-label="Código o enlace de sala" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="gold">Unirme a la mesa</button></form><hr style="border:0;border-top:1px solid #fff3;margin:18px 0"><button class="outline" onclick="send('quick')">Buscar rival al azar</button>`)
  $('join').onsubmit=e=>{
   e.preventDefault()
   const t=e.target[0].value.trim(),s=leerSala(t)
@@ -787,11 +830,11 @@ function pintarMesa(){
  $('account').innerHTML=(me.name&&!me.guest?'<div class="wallet">'+coin+me.coins+'</div>':'')+'<button class="outline" onclick="'+(me.name&&!me.guest?'stats()':'auth()')+'">'+(me.name?avatar(me.look):icon(3))+(me.name&&!me.guest?me.name:'Iniciar sesión')+'</button>'
  if(!g)return lobby()
  if(!g.names)return esperaSala(g)
- let i=g.i,j=1-i,my=g.turn===i,end=g.win!=null
+ let i=g.i,j=(i+1)%g.names.length,my=g.turn===i,end=g.win!=null,grupo=g.names.length>2,gane=g.win===i||(g.duo&&g.win!=null&&g.win%2===i%2)
  if(g.pendiente&&!end){root.innerHTML=eleccion(g);return}
- const player=k=>'<div class="player"><b>'+avatar(g.looks[k])+' '+(k===i?'Tú':g.names[k])+'</b><span class="score" id="score'+k+'">'+g.score[k]+' / 24</span><span class="montoncito" id="pila'+k+'">'+carta(-1)+'</span><span>'+g.count[k]+' cartas</span>'+(k===j?botonVoz():'')+'</div>'
- root.innerHTML=`<div class="board"><div class="bar"><button onclick="home()">← ${end?'Inicio':'Salir'}</button><span>Mano ${g.num} · ${g.round?'Vuelta '+g.round+'/6':'Echada'}</span><b>${coin} Bote ${g.bet*2}</b><button onclick="rules()">Reglas</button></div>${player(j)}<div class="enemy">${rep(g.opp,()=>carta(-1,g.looks[j]))}${insigniaRival(g)}</div><div class="table"><div class="bar"><span class="mazo"><span id="mazo" class="${g.deck?'':'agotado'}">${carta(-1)}</span>Mazo <b id="restan">${g.deck}</b></span><button id="resumen" class="yellow" onclick="historyBox()">${textoEvento(g.log[0])} ☰</button></div><div class="cards centro" data-total="${g.t.length}">${g.t.map(c=>carta(c).replace('<svg','<svg data-carta="'+c+'" class="'+(c===g.last?'last':'')+'"')).join('')||'Mesa vacía'}</div></div>${player(i)}<div class="status">${end?(g.win===i?'¡Ganaste!':'Ganó '+g.names[j]):(my?'Tu turno · elige una carta':'Turno de '+g.names[j])}${!end&&!g.bot?' · <span id="clock">'+g.left+'</span> s':''}</div>
-${end?'<div class="resultado"><p>'+textoEvento(g.log[0])+' · '+(g.win===i?'+':'−')+(g.win===i?g.bet+15:g.bet)+' monedas netas</p><button class="gold" onclick="home()">Volver al inicio</button></div>':`<div class="hueco">${cantoVista(g)}</div><div class="cards play">${g.hand.map(c=>'<button data-carta="'+c+'" '+(my?'':'disabled')+' aria-label="Jugar '+[1,2,3,4,5,6,7,10,11,12][c%10]+' de '+['oros','copas','espadas','bastos'][Math.floor(c/10)]+'" onclick="send(\'play\',{card:'+c+'})">'+carta(c)+'</button>').join('')}</div>`}</div>`
+ const player=k=>'<div class="player"><b>'+avatar(g.looks[k])+' '+(k===i?'Tú':g.names[k])+'</b><span class="score" id="score'+k+'">'+g.score[k]+' / 24</span><span class="montoncito" id="pila'+k+'">'+carta(-1)+'</span><span>'+g.count[k]+' cartas</span>'+((grupo?k===i:k===j)?botonVoz():'')+'</div>'
+ root.innerHTML=`<div class="board"><div class="bar"><button onclick="home()">← ${end?'Inicio':'Salir'}</button><span>Mano ${g.num} · ${g.round?'Vuelta '+g.round+'/'+(12/g.names.length):'Echada'}</span><b>${coin} Bote ${g.bet*g.names.length}</b><button onclick="rules()">Reglas</button></div>${grupo?puestos(g):player(j)+'<div class="enemy">'+rep(g.opp,()=>carta(-1,g.looks[j]))+insigniaRival(g)+'</div>'}<div class="table"><div class="bar"><span class="mazo"><span id="mazo" class="${g.deck?'':'agotado'}">${carta(-1)}</span>Mazo <b id="restan">${g.deck}</b></span><button id="resumen" class="yellow" onclick="historyBox()">${textoEvento(g.log[0])} ☰</button></div><div class="cards centro" data-total="${g.t.length}">${g.t.map(c=>carta(c).replace('<svg','<svg data-carta="'+c+'" class="'+(c===g.last?'last':'')+'"')).join('')||'Mesa vacía'}</div></div>${player(i)}<div class="status">${end?(gane?(g.duo?'¡Ganaron!':'¡Ganaste!'):g.duo?'Ganó la otra pareja':'Ganó '+g.names[g.win]):(my?'Tu turno · elige una carta':'Turno de '+g.names[g.turn])}${!end&&!g.bot?' · <span id="clock">'+g.left+'</span> s':''}</div>
+${end?'<div class="resultado"><p>'+textoEvento(g.log[0])+' · '+(gane?'+':'−')+(gane?g.bet*(g.factor||1)+15:g.bet)+' monedas netas</p><button class="gold" onclick="home()">Volver al inicio</button></div>':`<div class="hueco">${cantoVista(g)}</div><div class="cards play">${g.hand.map(c=>'<button data-carta="'+c+'" '+(my?'':'disabled')+' aria-label="Jugar '+[1,2,3,4,5,6,7,10,11,12][c%10]+' de '+['oros','copas','espadas','bastos'][Math.floor(c/10)]+'" onclick="send(\'play\',{card:'+c+'})">'+carta(c)+'</button>').join('')}</div>`}</div>`
 }
 // El historial se mantiene aparte de la mesa para que el desplazamiento no se reinicie.
 let soloPuntos=false,ascendente=false
@@ -805,7 +848,7 @@ function filas(g,filtrar=false){
   const separador=titulo===anteriores?'':'<h4>'+titulo+'</h4>'
   anteriores=titulo
   const etiqueta=x.i==null?'neutral':x.i===g.i?'propia':'ajena'
-  const tanteo=x.marcador?'<b title="Tú · Rival">'+x.marcador[g.i]+'–'+x.marcador[1-g.i]+'</b>':''
+  const tanteo=x.marcador?'<b>'+(x.marcador.length>2?x.marcador.join('–'):x.marcador[g.i]+'–'+x.marcador[1-g.i])+'</b>':''
   return separador+'<div class="evento '+etiqueta+(x.p?' puntua':'')+'"><em>'+(x.n||'·')+'</em><span>'+textoEvento(x)+'</span>'+tanteo+'</div>'
  }).join('')||'<p>Todavía no se han sumado puntos.</p>'
 }
@@ -817,7 +860,7 @@ function rellenar(el,g,filtrar=false,reiniciar=false){
 function actualizarHistorial(reiniciar=false){
  const g=me.game,d=$('bitacora')
  if(!g?.names||!d.open)return
- $('tituloPartida').textContent='Tú '+g.score[g.i]+' – '+g.score[1-g.i]+' '+g.names[1-g.i]
+ $('tituloPartida').textContent=g.names.length>2?resumenGrupo(g):'Tú '+g.score[g.i]+' – '+g.score[1-g.i]+' '+g.names[1-g.i]
  $('filtro').textContent=soloPuntos?'Ver todo':'Solo puntos'
  $('filtro').setAttribute('aria-pressed',String(soloPuntos))
  $('orden').textContent=ascendente?'Desde el inicio ↑':'Más reciente ↓'
@@ -841,7 +884,7 @@ function render(){
  }
  const nueva=panel.hidden||panel.dataset.sala!==(g.code||'local')
  panel.hidden=false;panel.dataset.sala=g.code||'local'
- $('leyenda').textContent='Tú · '+g.names[1-g.i]
+ $('leyenda').textContent=g.names.length>2?g.names.map((n,k)=>g.i===k?'Tú':n).join(' · '):'Tú · '+g.names[1-g.i]
  rellenar($('cronica'),g,false,nueva)
  const ult=textoEvento(g.log.find(x=>textoEvento(x).includes(' juega '))||g.log[0])
  root.insertAdjacentHTML('beforeend','<button class="acceso" onclick="historyBox()"><b>☷ Historial</b><span>'+ult+'</span><i>⌃</i></button>')
@@ -853,7 +896,7 @@ async function send(op,data={}){
  if(op==='state'&&me.game?.bot&&Date.now()<calmaHasta)return
  busy=true
  try{
- let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,bet,compacto:!!me.game?.names,code:me.game?.code,rev:me.game?.rev,...data})}),v=await res.json()
+ let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,bet,plazas:4,compacto:!!me.game?.names,code:me.game?.code,rev:me.game?.rev,...data})}),v=await res.json()
  if(v.error){
   if(op==='join'&&invitacion){invitacion=null;modal.close();start(false)}
   return toast(v.error)
