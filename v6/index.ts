@@ -147,18 +147,52 @@ async function identidad(id,pass,alta){
  if(!res.ok){console.log('Respuesta de Auth',res.status);throw new Aviso(alta?'No se pudo crear el usuario. Prueba otra contraseña.':'Usuario o clave incorrectos.')}
  await res.text()
 }
-async function procesar(input,token){
+async function procesar(input,token,prueba){
  const {op,name,pass,bet,code}=input,now=Date.now()
  const fila=async(sql,...p)=>(await db.unsafe(sql,p))[0]
  let cookie
- if(['register','login','guest'].includes(op)){
+ // Solo el puente de Render puede acreditar códigos o identidades de Google.
+ if(['correo','google'].includes(op)){
+  const enlace=input.link===true
+  const email=op==='correo'?prueba?.email:null,sub=op==='google'?prueba?.sub:null
+  check(email||sub,'Verificación pendiente. Solicita otro código.')
+  const actual=enlace?await fila('select * from caida.users where token=$1 and expires>$2 and pass',token,now):null
+  check(!enlace||actual,'Inicia sesión antes de vincular.')
+  const previo=await fila('select id from caida.users where email=$1 or google_id=$2',email,sub)
+  let id
+  if(enlace){
+   check(!previo&&!(email?actual.email:actual.google_id),'Esta vinculación ya existe.')
+   if(actual.clave){check(typeof pass==='string'&&pass.length>=8,'Escribe tu contraseña.');await identidad(actual.id,pass,false)}
+   else if(email){check(typeof pass==='string'&&pass.length>=8&&pass.length<=128,'Crea una contraseña de 8 a 128 caracteres.');await identidad(actual.id,pass,true)}
+   id=actual.id
+   const cambio=await fila('update caida.users set clave=clave or $1::text is not null,email=coalesce(email,$1),google_id=coalesce(google_id,$2) where id=$3 and token=$4 returning id',email,sub,id,token)
+   check(cambio)
+  }else if(previo){
+   check(!email,'Este correo ya tiene cuenta. Entra con tu contraseña.')
+   id=previo.id
+  }else{
+   const nick=name||(!email?'Pana_'+uuid().slice(0,7):'')
+   check(typeof nick==='string'&&/^[a-zA-Z0-9_]{3,16}$/.test(nick),'Apodo inválido. Usa de 3 a 16 letras, números o guiones bajos.')
+   check(!await fila('select id from caida.users where lower(name)=lower($1)',nick),'Apodo ocupado. Elige otro y solicita un código nuevo.')
+   id=uuid()
+   if(email){
+    check(typeof pass==='string'&&pass.length>=8&&pass.length<=128,'Contraseña de 8 a 128 caracteres.')
+    await identidad(id,pass,true)
+   }
+   await db.unsafe('insert into caida.users(id,name,pass,email,google_id,clave) values ($1,$2,true,$3,$4,$5)',[id,nick,email,sub,!!email])
+  }
+  cookie=uuid()+uuid();token=await digest(cookie)
+  await db.unsafe('update caida.users set token=$1,expires=$2 where id=$3',[token,now+2592000000,id])
+ }
+ if(op==='register')throw new Aviso('Actualiza la página para registrarte por correo.')
+ if(['login','guest'].includes(op)){
   const guest=op==='guest',id=uuid(),n=guest?'Invitado_'+id.slice(0,7):name
-  check(typeof n==='string'&&/^[a-zA-Z0-9_]{3,16}$/.test(n),'Usa de 3 a 16 letras, números o guiones bajos.')
+  check(typeof n==='string'&&n.length<=254,'Usa de 3 a 16 letras, números o guiones bajos.')
   check(guest||typeof pass==='string'&&pass.length>=8&&pass.length<=128,'Contraseña de 8 a 128 caracteres.')
-  const old=await fila('select id,pass from caida.users where lower(name)=lower($1)',n)
+  const old=await fila('select id,pass,clave from caida.users where lower(name)=lower($1) or email=lower($1)',n)
   cookie=uuid()+uuid();token=await digest(cookie)
   if(op==='login'){
-   check(old?.pass,'Usuario o clave incorrectos.')
+   check(old?.pass&&old.clave,'Usuario o clave incorrectos.')
    await identidad(old.id,pass,false)
    await db.unsafe('update caida.users set token=$1,expires=$2 where id=$3',[token,now+2592000000,old.id])
   }else{
@@ -268,7 +302,7 @@ if(op==='logout'){
   }
  }
  stats=await info()
- return [{...stats,owned,look:u.look,name:u.name,guest:!u.pass,game,coins:stats.coins-(row&&!row.winner?row.bet:0)},cookie]
+ return [{...stats,conCorreo:!!u.email,conGoogle:!!u.google_id,clave:u.clave,owned,look:u.look,name:u.name,guest:!u.pass,game,coins:stats.coins-(row&&!row.winner?row.bet:0)},cookie]
 
  })
 }
@@ -277,7 +311,7 @@ Deno.serve(async req=>{
  try{
   if(req.method!=='POST'||await digest(req.headers.get('x-puente')||'')!==Deno.env.get('HUELLA_PUENTE'))return new Response(null,{status:403})
   const raw=req.headers.get('x-sesion')
-  const [data,cookie]=await procesar(await req.json(),raw?await digest(raw):'')
+  const [data,cookie]=await procesar(await req.json(),raw?await digest(raw):'',JSON.parse(req.headers.get('x-acceso')||'null'))
   return Response.json({data,cookie})
  }catch(e){
   if(!(e instanceof Aviso))console.error('Fallo interno',e.code,e.name,e.routine)
