@@ -630,7 +630,7 @@ function botonGoogle(link=false){
   if(!el)return
   google.accounts.id.initialize({client_id:clienteGoogle,auto_select:false,callback:r=>{
    if(!$('googleBtn')||el!==$('googleBtn')||!modal.open)return
-   send('google',{jwt:r.credential,link,pass:$('claveG')?.value,name:$('apodo')?.value.trim()})
+   send('google',{jwt:r.credential,link,pass:link?$('claveG')?.value:undefined,name:$('apodo')?.value.trim()})
   }})
   google.accounts.id.renderButton(el,{type:'standard',theme:'filled_blue',size:'large',text:'continue_with',locale:'es'})
  }
