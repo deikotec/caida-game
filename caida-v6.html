@@ -632,13 +632,13 @@ function botonGoogle(link=false){
   cargandoG=false
   const el=$('googleBtn')
   if(!el)return
-  if(!inicioG)google.accounts.id.initialize({client_id:clienteGoogle,auto_select:false,callback:r=>{
-   const activo=$('googleBtn');if(!activo||!modal.open)return
-   const link=activo.dataset.vincular==='si'
-   send('google',{jwt:r.credential,link,pass:link?$('claveG')?.value:undefined,name:$('apodo')?.value.trim()})
-  }})
+  if(!inicioG)google.accounts.id.initialize({client_id:clienteGoogle,auto_select:false,ux_mode:'redirect',login_uri:location.origin+'/auth/google',nonce:'__NONCE_GOOGLE__'})
   inicioG=true
-  google.accounts.id.renderButton(el,{type:'standard',theme:'filled_blue',size:'large',text:'continue_with',locale:'es'})
+  google.accounts.id.renderButton(el,{type:'standard',theme:'filled_blue',size:'large',text:'continue_with',locale:'es',click_listener:()=>{
+   // Conservamos únicamente el apodo y la intención. La contraseña se solicita a la vuelta.
+   try{sessionStorage.setItem('vueltaGoogle',JSON.stringify({name:$('apodo')?.value.trim(),link:el.dataset.vincular==='si',hora:Date.now()}))}catch{}
+   toast('Abriendo Google…')
+  }})
  }
  if(globalThis.google?.accounts)return montar()
  if(cargandoG)return
@@ -766,4 +766,29 @@ async function send(op,data={}){
  else if($('clock'))$('clock').textContent=v.game.left
  }catch(e){toast('Error de conexión. Vuelve a intentarlo.')}finally{busy=false}
 }
-render();send('state');setInterval(()=>{let g=me.game;if(g&&g.win==null&&(!g.bot||g.turn===1))send('state')},1200)</script></html>
+// Resuelve el retorno antes de pedir el estado para no perder la solicitud si la mesa está ocupada.
+async function arrancar(){
+ render()
+ const estado=new URLSearchParams(location.search).get('google')
+ if(!estado)return send('state')
+ history.replaceState(null,'','/')
+ let intento={}
+ try{intento=JSON.parse(sessionStorage.getItem('vueltaGoogle')||'{}');sessionStorage.removeItem('vueltaGoogle')}catch{}
+ if(estado!=='ok'){
+  await send('state')
+  return box('Acceso con Google',`<p>${estado==='cookies'?'No se pudo confirmar la sesión. Permite las cookies y vuelve a intentarlo en Chrome o Safari.':estado==='cancelado'?'Se canceló el acceso a Google.':'Google no pudo verificar la cuenta. Inténtalo otra vez.'}</p><button class="gold" onclick="auth()">Volver a iniciar sesión</button>`)
+ }
+ await send('state')
+ if(me.name&&!me.guest){
+  if(me.game)return toast('Termina la partida antes de vincular Google.')
+  if(me.conGoogle)return toast('Ya tienes Google vinculado.')
+  box('Vincular Google','<p>Confirma tu contraseña para conservar el perfil de '+me.name+' y todas tus compras.</p><form id="vinculoG"><input required type="password" aria-label="Contraseña actual" placeholder="Contraseña actual" autocomplete="current-password" minlength="8" maxlength="128"><button class="gold">Vincular a mi perfil</button></form>')
+  $('vinculoG').onsubmit=e=>{e.preventDefault();send('google',{link:true,pass:e.target[0].value})}
+  return
+ }
+ if(intento?.link)return toast('Inicia sesión con tu apodo antes de vincular Google.')
+ box('Acceso con Google','<p>Comprobando tu cuenta…</p>')
+ await send('google',{name:Date.now()-intento?.hora<900000?intento?.name:undefined})
+ if(!me.name||me.guest)box('Acceso con Google','<p>No se pudo completar el acceso. Prueba otro apodo o vuelve a elegir tu cuenta.</p><button class="gold" onclick="auth()">Reintentar</button>')
+}
+arrancar();setInterval(()=>{let g=me.game;if(g&&g.win==null&&(!g.bot||g.turn===1))send('state')},1200)</script></html>
