@@ -1,7 +1,30 @@
 // Servidor V6. La sesión se conserva en una cookie que el navegador no expone a los scripts.
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
-const page=readFileSync('caida-v6.html')
+import {randomInt,randomBytes,createPublicKey,verify} from 'node:crypto'
+// Google Identity Services solo necesita el identificador público de cliente web.
+const cliente=process.env.GOOGLE_CLIENT_ID||''
+const page=readFileSync('caida-v6.html','utf8').replace('__CLIENTE_GOOGLE__',/^[\w-]+\.apps\.googleusercontent\.com$/.test(cliente)?cliente:'')
+const retos=new Map(),limites=new Map()
+setInterval(()=>{for(const tabla of [retos,limites])for(const [k,v] of tabla)if(v.fin<Date.now())tabla.delete(k)},60000).unref()
+let llaves=[],vence=0
+async function google(jwt){
+ if(!cliente||typeof jwt!=='string')return
+ const partes=jwt.split('.')
+ if(partes.length!==3)return
+ const [a,b,f]=partes,leer=x=>JSON.parse(Buffer.from(x,'base64url').toString())
+ const h=leer(a)
+ if(h.alg!=='RS256')return
+ if(vence<Date.now()){
+  const r=await fetch('https://www.googleapis.com/oauth2/v3/certs',{signal:AbortSignal.timeout(6000)})
+  if(!r.ok)return
+  llaves=(await r.json()).keys;vence=Date.now()+300000
+ }
+ const k=llaves.find(x=>x.kid===h.kid)
+ if(!k||!verify('RSA-SHA256',Buffer.from(a+'.'+b),createPublicKey({key:k,format:'jwk'}),Buffer.from(f,'base64url')))return
+ const p=leer(b)
+ if(p.aud===cliente&&['accounts.google.com','https://accounts.google.com'].includes(p.iss)&&p.exp>Date.now()/1000&&p.email_verified===true&&typeof p.sub==='string'&&p.sub)return {sub:p.sub}
+}
 if(!process.env.PUENTE)throw Error('Falta configurar el puente privado')
 // Limita los intentos de acceso y la creación masiva de usuarios durante la prueba.
 const ventanas=new Map()
@@ -38,12 +61,39 @@ const servidor=createServer(async(req,res)=>{
    try{x=JSON.parse(body)}catch{return fallo(400,'Datos inválidos')}
    if(!x||typeof x.op!=='string'||(x.code!=null&&!/^[A-F0-9]{8}$/.test(x.code)))return fallo(400,'Comprueba el código de ocho caracteres.')
    const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').at(-1).trim()
-   if(!permitir(ip,['login','register','guest'].includes(x.op)))return fallo(429,'Demasiadas solicitudes. Espera un minuto.')
+   if(!permitir(ip,['login','register','guest','codigo','correo','google'].includes(x.op)))return fallo(429,'Demasiadas solicitudes. Espera un minuto.')
   }
   if(url.pathname==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(page)}
   if(req.headers['content-type']!=='application/json'||(req.headers.origin&&req.headers.origin!==url.origin))return fallo(403,'Origen inválido')
   const sesion=req.headers.cookie?.match(/(?:^|; *)caida6=([a-f0-9]{64})\b/)?.[1]||''
-  const resp=await fetch('https://pxmwxjemratgxnkfpamc.supabase.co/functions/v1/caida',{method:'POST',headers:{'content-type':'application/json','x-puente':process.env.PUENTE,'x-sesion':sesion},body,signal:AbortSignal.timeout(25000)})
+  // Solo se remiten identidades verificadas aquí. No se reenvían cabeceras del navegador.
+  let acceso=null
+  const x=JSON.parse(body),ahora=Date.now()
+  if(x.op==='codigo'){
+   const email=String(x.email||'').trim().toLowerCase()
+   if(email.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email))return fallo(400,'Revisa el correo electrónico.')
+   if((limites.get(email)?.fin||0)>ahora)return fallo(429,'Espera un minuto para pedir otro código.')
+   if(!permitir('envios',true))return fallo(429,'Espera un minuto antes de solicitar otro código.')
+   limites.set(email,{fin:ahora+60000})
+   const pin=String(randomInt(100000,1000000)),reto=randomBytes(24).toString('hex')
+   const envio=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'content-type':'application/json'},body:JSON.stringify({from:'Caída Criolla <caida@bastadeexcusas.com>',to:[email],subject:'Tu código de Caída Criolla',text:'Tu código para '+(x.link?'vincular tu correo a tu perfil':'crear tu cuenta')+' es '+pin+'. Caduca en 10 minutos. No lo compartas. Si no lo solicitaste, ignora este correo.'}),signal:AbortSignal.timeout(10000)})
+   if(!envio.ok){console.warn('Entrega de correo',envio.status);return fallo(502,'No se pudo enviar el código. Inténtalo más tarde.')}
+   retos.set(reto,{email,pin,link:!!x.link,sesion,fin:ahora+600000,intentos:5})
+   res.setHeader('content-type','application/json');return res.end(JSON.stringify({reto}))
+  }
+  if(x.op==='correo'){
+   const v=retos.get(x.reto)
+   if(!v||v.fin<ahora||v.link!==(x.link===true)||v.sesion!==sesion)return fallo(400,'Solicita otro código.')
+   if(--v.intentos<=0)retos.delete(x.reto)
+   if(x.pin!==v.pin)return fallo(400,'Código incorrecto.')
+   retos.delete(x.reto);acceso={email:v.email}
+  }
+  if(x.op==='google'){
+   acceso=await google(x.jwt).catch(()=>null)
+   if(!acceso)return fallo(400,'Google no pudo verificar la cuenta.')
+   delete x.jwt;body=JSON.stringify(x)
+  }
+  const resp=await fetch('https://pxmwxjemratgxnkfpamc.supabase.co/functions/v1/caida',{method:'POST',headers:{'content-type':'application/json','x-puente':process.env.PUENTE,'x-sesion':sesion,'x-acceso':JSON.stringify(acceso)},body,signal:AbortSignal.timeout(25000)})
   const {data,cookie}=await resp.json()
   if(!data)return fallo(502,'Servicio de partidas no disponible.')
   if(typeof cookie==='string')res.setHeader('set-cookie','caida6='+cookie+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+(cookie?2592000:0))
