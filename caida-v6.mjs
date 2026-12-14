@@ -50,6 +50,23 @@ const servidor=createServer(async(req,res)=>{
   if(!['GET','HEAD','POST'].includes(req.method))return fallo(405,'Método inválido')
   const url=new URL(req.url,'https://'+req.headers.host)
   if(url.host!==req.headers.host||url.protocol!=='https:')return fallo(400,'Dirección inválida')
+  // Información accesible antes de identificarse, sin cargar scripts de terceros.
+  if(url.pathname==='/privacidad'){
+   res.setHeader('content-type','text/html;charset=utf-8')
+   return res.end(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacidad · Caída Criolla</title>
+   <style>body{background:#042c2c;color:#fff4d9;font:17px/1.6 system-ui;margin:auto;max-width:680px;padding:36px 22px 64px}a,h2{color:#ffd579}h2{font-size:21px;margin-top:32px}h1{line-height:1.15}</style>
+   <a href="/">← Caída Criolla</a><h1>Privacidad de tu cuenta</h1>
+   <p>Caída Criolla V6 · 14 de diciembre de 2026</p>
+   <h2>Qué guardamos y para qué</h2>
+   <p>Usamos tu apodo, identificador de jugador y sesión para darte acceso a la mesa. Guardamos tus partidas, jugadas, resultados, monedas virtuales, compras y preferencias para recuperar tu progreso y calcular tus estadísticas. Tu rival ve tu apodo, personalización y las jugadas compartidas.</p>
+   <h2>Acceso con Google</h2>
+   <p>El botón de Google carga Google Identity Services. Si eliges continuar, Google envía una credencial firmada que puede incluir nombre, foto, correo e identificador. El servidor comprueba la credencial y que el correo esté verificado. De esos datos, Caída conserva el identificador de Google para reconocer o vincular tu perfil. No usamos tu nombre ni tu foto de Google como perfil público.</p>
+   <h2>Correo y sesión</h2>
+   <p>Si registras o vinculas un correo, lo guardamos para identificarte y usamos Resend para entregar el código. El código caduca en diez minutos. Supabase Auth gestiona las contraseñas mediante un identificador interno. Una cookie de sesión dura hasta 30 días y el navegador recuerda tu preferencia de sonido.</p>
+   <h2>Servicios y control de tus datos</h2>
+   <p>Render aloja el juego y Supabase gestiona los datos y archivos. Los servidores pueden procesar información técnica como la IP para limitar abusos. Los audios de ElevenLabs están pregrabados. El juego no necesita tu micrófono.</p>
+   <p>Los registros de juego y cuenta persisten después de cerrar sesión. Para consultar, corregir o solicitar la eliminación de tus datos, escribe al equipo de Caída en <a href="mailto:teributu.oficial@gmail.com">teributu.oficial@gmail.com</a> indicando tu apodo. Nunca envíes tu contraseña ni códigos. También puedes gestionar tus <a href="https://myaccount.google.com/connections">conexiones con Google</a>. Revocar el acceso en Google no elimina el historial de Caída.</p></html>`)
+  }
   if(!['/','/api'].includes(url.pathname))return fallo(404,'Página no encontrada')
   let body=''
   if(url.pathname==='/api'){
