@@ -623,19 +623,27 @@ function box(t,b){modal.innerHTML='<button class="x" aria-label="Cerrar" onclick
 function rules(){box('Cómo jugar','<div class="rules"><p><b>Gana con 24 puntos.</b> Dos jugadores, cuatro cartas en mesa y tres por mano. Los palos no influyen. El sorteo decide quién echa la primera mesa. Elige 1, 2, 3, 4 o 4, 3, 2, 1. Cada coincidencia suma su valor. Sin aciertos, el siguiente gana un punto y abre el juego. Tras la echada juega primero quien no repartió.</p><p><b>Toca una carta.</b> Si coincide con otra de la mesa recoges ambas y arrastras los valores consecutivos superiores. Después del 7 van 10, 11 y 12. Si no coincide se queda en la mesa.</p><p><b>¡Caída!</b> Iguala la última carta suelta del rival, marcada en amarillo. Del 1 al 7 ganas 1 punto. El 10, 11 y 12 dan 2, 3 y 4. Vaciar la mesa con cartas en el mazo suma 4 más.</p><p><b>Canto automático.</b> Se comparan las dos manos al repartir. Ronda (par) vale como una caída. Patrulla (tres seguidas) da 6, vigía (par y número vecino) 7 y registro (1, 11, 12) 8. Solo cobra el canto más alto, al lanzar su dueño la primera carta. En Patrulla gana la secuencia más alta y en Ronda el par más alto. En Vigía se compara el par y después la carta vecina. En empate exacto gana quien juega primero. Trivilín (tres iguales) gana de inmediato.</p><p><b>Conteo.</b> La última captura se lleva el resto. Cada carta por encima de 20 suma un punto. Se alterna el reparto hasta ganar.</p><p><b>Apuestas virtuales.</b> Cada jugador reserva su apuesta y quien gana cobra el bote. Abandonar o agotar 120 segundos en línea implica perder. Sin dinero real ni canjes.</p><a href="https://www.cartasvenezolanas.com/reglas" target="_blank" rel="noopener">Referencia de la variante caraqueña ↗</a></div>')}
 // El jugador puede seguir entrando con su apodo de la versión anterior.
 const clienteGoogle='__CLIENTE_GOOGLE__'
+// Una sola carga de Google para todos los formularios.
+let inicioG=false,cargandoG=false
 function botonGoogle(link=false){
  if(!clienteGoogle||!$('googleBtn'))return
+ $('googleBtn').dataset.vincular=link?'si':'no'
  function montar(){
+  cargandoG=false
   const el=$('googleBtn')
   if(!el)return
-  google.accounts.id.initialize({client_id:clienteGoogle,auto_select:false,callback:r=>{
-   if(!$('googleBtn')||el!==$('googleBtn')||!modal.open)return
+  if(!inicioG)google.accounts.id.initialize({client_id:clienteGoogle,auto_select:false,callback:r=>{
+   const activo=$('googleBtn');if(!activo||!modal.open)return
+   const link=activo.dataset.vincular==='si'
    send('google',{jwt:r.credential,link,pass:link?$('claveG')?.value:undefined,name:$('apodo')?.value.trim()})
   }})
+  inicioG=true
   google.accounts.id.renderButton(el,{type:'standard',theme:'filled_blue',size:'large',text:'continue_with',locale:'es'})
  }
  if(globalThis.google?.accounts)return montar()
- const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=montar;s.onerror=()=>toast('Google no está disponible. Usa tu correo.');document.head.append(s)
+ if(cargandoG)return
+ cargandoG=true
+ const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=montar;s.onerror=()=>{cargandoG=false;toast('Google no está disponible. Usa tu correo.')};document.head.append(s)
 }
 function auth(reg=false,link=false){
  if(me.game&&me.game.win==null)return toast('Termina la partida primero.')
@@ -648,6 +656,7 @@ function auth(reg=false,link=false){
  <input id="claveG" type="password" aria-label="Contraseña" placeholder="${link&&me.clave?'Contraseña actual':'Contraseña · mínimo 8 caracteres'}" autocomplete="${reg&&!link||link&&!me.clave?'new':'current'}-password" required minlength="8" maxlength="128">
  ${link&&me.conCorreo?'':`<button class="gold" id="enviar6">${alta?'Enviar código al correo':'Entrar'}</button>`}
  </form>
+ <a style="color:#ffdc91;font-size:13px" target="_blank" rel="noopener" href="/privacidad">Privacidad y datos de tu cuenta ↗</a>
  ${clienteGoogle&&(!link||!me.conGoogle)?'<div id="googleBtn" style="display:flex;justify-content:center;margin:14px auto"></div>':''}
  ${link?'':`<button onclick="auth(${!reg})">${reg?'Ya tengo cuenta':'Crear una cuenta gratis'}</button>`}`)
  botonGoogle(link)
@@ -677,7 +686,7 @@ async function start(ai){
  $('join').onsubmit=e=>{e.preventDefault();send('join',{code:e.target[0].value.trim().toUpperCase()})}
 }
 function lobby(){root.innerHTML=`<section class="hero"><div class="fan">${carta(22)+carta(0)}</div><div class="fan b">${carta(30)+carta(12)}</div><div class="stars">${rep(8,i=>'<span style="transform:translateY('+Math.pow(i-3.5,2)*1.25+'px)">★</span>')}</div><h1>Caída</h1><div class="flag">${svg('<path fill="#ffc33c" d="M1 22Q105-10 262 7Q114 6 1 22"/><path fill="#28a3eb" d="M25 25Q156 4 252 11Q148 11 25 25"/><path fill="#ff5441" d="M53 28Q149 12 228 15Q147 16 53 28"/>','0 0 264 30')}</div><div class="sub">Baraja venezolana</div></section>
-<div class="kicker">Elige tu modo</div><div class="choices"><button class="mode" onclick="start(true)">${icon(4)}<div><b>Contra la IA</b><span>Juega a tu ritmo</span></div><i>→</i></button><button class="mode" onclick="start(false)">${icon(5)}<div><b>Multijugador</b><span>Busca rival o invita a un amigo</span></div><i>→</i></button></div><div class="kicker">Apuesta por partida</div><div class="tabs">${chips()}</div><div class="hint">${me.name&&!me.guest?'Monedas virtuales · +15 por victoria':'Prueba gratis contra la IA o <button style="padding:0;color:#ffdb85" onclick="auth(true)">crea tu cuenta</button> para jugar en línea.'}</div><div class="cats"><button class="outline" onclick="stats()">Mi perfil</button><button class="outline" onclick="tienda()">Tienda y colección</button></div>`}
+<div class="kicker">Elige tu modo</div><div class="choices"><button class="mode" onclick="start(true)">${icon(4)}<div><b>Contra la IA</b><span>Juega a tu ritmo</span></div><i>→</i></button><button class="mode" onclick="start(false)">${icon(5)}<div><b>Multijugador</b><span>Busca rival o invita a un amigo</span></div><i>→</i></button></div><div class="kicker">Apuesta por partida</div><div class="tabs">${chips()}</div><div class="hint">${me.name&&!me.guest?'Monedas virtuales · +15 por victoria':'Prueba gratis contra la IA o <button style="padding:0;color:#ffdb85" onclick="auth(true)">crea tu cuenta</button> para jugar en línea.'}</div><div class="cats"><button class="outline" onclick="stats()">Mi perfil</button><button class="outline" onclick="tienda()">Tienda y colección</button></div><a href="/privacidad" style="color:#b4d7ce;font-size:12px">Privacidad</a>`}
 function pintarMesa(){
  let g=me.game
  $('account').innerHTML=(me.name&&!me.guest?'<div class="wallet">'+coin+me.coins+'</div>':'')+'<button class="outline" onclick="'+(me.name&&!me.guest?'stats()':'auth()')+'">'+(me.name?avatar(me.look):icon(3))+(me.name&&!me.guest?me.name:'Iniciar sesión')+'</button>'
