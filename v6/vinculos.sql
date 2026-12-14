@@ -1,0 +1,2 @@
+-- Los datos de acceso nunca se incluyen en el historial compartido.
+alter table caida.users add column email text unique, add column google_id text unique, add column clave boolean not null default true;
