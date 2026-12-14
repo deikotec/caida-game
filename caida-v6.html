@@ -360,6 +360,22 @@ body:has(.salon) #avisoRival strong{font-size:23px}
  #root .salon .play button{width:210px}
  #root .salon .centro:not(:has(>svg:nth-child(5))){--ancho:min(21cqw,56cqh,204px)}
 }
+/* La tienda encuadra los accesorios y el brazo conserva la escala en partida. */
+.coleccionLista .manoFoto.especial i{background-image:var(--coleccion);background-size:600% 400%;background-position:var(--columna) var(--abre);height:141.6667%;bottom:auto}
+.coleccionLista .manoFoto.especial .cerrada{background-position-y:var(--agarra)}
+.coleccionLista .brazoMesa .manoFoto.especial::after{display:none}
+#modal .muestra.mano:has(.especial){height:158px}
+#modal .muestra.mano .especial{width:82px;height:164px;translate:0 -16px}
+html:not(.coleccionLista) #modal .especial{visibility:hidden}
+html:not(.coleccionLista) #modal .muestra:has(.especial):before{content:'Cargando…';font-size:14px;position:absolute}
+html.falloColeccion:not(.coleccionLista) #modal .muestra:has(.especial):before{content:'Reintentar'}
+html:not(.coleccionLista) #modal section:has(.especial)>button:last-child{display:none}
+#modal .catalogoManos button{min-height:48px}
+#modal .catalogoManos section{display:flex;flex-direction:column;justify-content:space-between}
+#modal .catalogoManos .muestra:focus-visible{outline:2px solid #87f3d0}
+#modal:has(.catalogoManos){width:min(780px,96vw);max-width:96vw}
+@media(min-width:660px){#modal .catalogoManos{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#modal .muestra.mano:has(.especial) .manoFoto{filter:drop-shadow(2px 3px 4px #00181572)}
 </style>
 <header><button class="brand" onclick="home()" id="logo"></button><nav id="nav"></nav><div id="account"></div></header>
 <div class="felt"><div class="frame"></div><div id="decor"></div><div class="partida"><main id="root"></main>
@@ -369,6 +385,19 @@ body:has(.salon) #avisoRival strong{font-size:23px}
 const catalogo=[
  ['avatar','sol','Sol de oro',0,'☀️'],['avatar','jaguar','Jaguar',200,'🐆'],['avatar','guaca','Guacamaya',250,'🦜'],['avatar','corona','La reina',300,'👑'],['avatar','tiburon','Tiburón',300,'🦈'],['avatar','volcan','Volcán',400,'🌋'],
  ['mano','clasico','Clásico · Hombre',0,'#13685e'],['mano','coral','Coral · Mujer',0,'#b74650'],['mano','noche','Zafiro · Mujer',350,'#344eaf'],['mano','oro','Reloj de oro · Hombre',400,'#403041'],
+ // El índice final es la posición del diseño en la lámina del juego.
+ ['mano','neon','Pulso neón',500,null,0],
+ ['mano','andina','Turquesa andina',350,null,1],
+ ['mano','engranaje','Engranajes',450,null,2],
+ ['mano','henna','Henna real',400,null,3],
+ ['mano','grafiti','Grafiti',350,null,4],
+ ['mano','picas','As de picas',450,null,5],
+ ['mano','amuleto','Amuleto',300,null,6],
+ ['mano','runas','Runas',400,null,7],
+ ['mano','terciopelo','Terciopelo',450,null,8],
+ ['mano','rock','Metal y cuero',350,null,9],
+ ['mano','cancha','Deportiva',250,null,10],
+ ['mano','jade','Jade',300,null,11],
  ['voz','caida','¡Caída!',0,'¡Caída!',1],['voz','pana','Mi pana',150,'¡Te caíste, mi pana!',.87],['voz','toma','¡Toma!',200,'¡Toma tu caída!',1.23],['voz','otra','Otra más',250,'¡Otra más para la cuenta!',1.1],
  ['cartas','roja','Clásica',0,'#9c3025','#e99055','#fff3d4'],['cartas','azul','Caribe',250,'#103968','#4ecbd5','#e7faff'],['cartas','verde','Esmeralda',300,'#004034','#c5c873','#f2ffe8'],['cartas','negra','Obsidiana',450,'#19152b','#d9af55','#fff5dc']
 ]
@@ -620,12 +649,88 @@ function celebrarCaida(m){
 }
 
 // Los identificadores siguen correspondiendo a las compras originales.
+// El tapete usa una sola textura para las 24 poses. Se carga solo si se necesita.
+let cargaColeccion
+function prepararColeccion(){
+ if(cargaColeccion)return cargaColeccion
+ cargaColeccion=(async()=>{
+  const imagen=new Image()
+  imagen.src='/arte/coleccion-1.webp'
+  await imagen.decode()
+  if(imagen.naturalWidth!==1228||imagen.naturalHeight!==1536)throw Error('Lámina incompatible')
+  const lienzo=document.createElement('canvas'),ancho=192,alto=544
+  lienzo.width=6*ancho;lienzo.height=4*alto
+  const ctx=lienzo.getContext('2d',{willReadFrequently:true})
+  // Los puños comparten base. La pose cerrada deja 40 píxeles más sobre los nudillos.
+  const ejes=[[109,311,513,722,923,1138],[107,316,513,722,922,1138],[108,313,515,721,926,1133],[106,313,517,721,925,1133]]
+  for(let f=0;f<4;f++){
+   const fondo=[406,768,1174,1536][f],h=f%2?327:365
+   for(let c=0;c<6;c++){
+    const x=c*ancho,y=f*alto,sx=ejes[f][c]-ancho/2
+    ctx.drawImage(imagen,sx,fondo-h,ancho,h,x,y+378-h,ancho,h)
+   }
+  }
+  // Máscara de transparencia del juego. Solo se vacía el fondo blanco conectado al exterior.
+  const w=lienzo.width,H=lienzo.height,buf=ctx.getImageData(0,0,w,H),d=buf.data
+  const cola=new Int32Array(w*H)
+  let ini=0,fin=0
+  function borde(p){
+   const j=p*4
+   if(p<0||p>=w*H||d[j+3]!==255)return
+   if(Math.min(d[j],d[j+1],d[j+2])<241)return
+   d[j+3]=0;cola[fin++]=p
+  }
+  for(let p=0;p<w*H;p++)if(!d[4*p+3]){
+   borde(p-w);borde(p+w);borde(p-1);borde(p+1)
+  }
+  while(ini<fin){
+   const p=cola[ini++]
+   borde(p-w);borde(p+w);borde(p-1);borde(p+1)
+  }
+  // Suavizar el contorno claro del JPEG sobre el paño oscuro.
+  for(let p=w;p<w*(H-1);p++){
+   const j=p*4
+   if(!d[j+3]||d[j-1]&&d[j+7]&&d[j-4*w+3]&&d[j+4*w+3])continue
+   const a=Math.min(1,(255-Math.min(d[j],d[j+1],d[j+2]))/105)
+   for(let k=0;k<3;k++)d[j+k]=255-(255-d[j+k])/a
+   d[j+3]=255*a
+  }
+  ctx.putImageData(buf,0,0)
+  for(let f=0;f<4;f++){
+   const y=f*alto+378
+   ctx.drawImage(lienzo,0,y-9,w,7,0,y-1,w,166)
+   const degradado=ctx.createLinearGradient(0,y,0,y+165)
+   degradado.addColorStop(0,'black');degradado.addColorStop(1,'transparent')
+   ctx.globalCompositeOperation='destination-in';ctx.fillStyle=degradado;ctx.fillRect(0,y,w,166)
+   ctx.globalCompositeOperation='source-over'
+  }
+  const blob=await new Promise(ok=>lienzo.toBlob(ok,'image/png'))
+  if(!blob)throw Error('Textura no disponible')
+  const url=URL.createObjectURL(blob),lista=new Image()
+  lista.src=url;await lista.decode()
+  document.documentElement.style.setProperty('--coleccion','url("'+url+'")')
+  document.documentElement.classList.add('coleccionLista')
+  return true
+ })().catch(()=>{
+  cargaColeccion=null
+  document.documentElement.classList.add('falloColeccion')
+  return false
+ })
+ return cargaColeccion
+}
 function dibujarMano(mia,look=me.game?.looks?.[mia?me.game.i:1-me.game.i]){
- const indice=['clasico','coral','noche','oro'].indexOf(pieza('mano',look)[1])
+ const p=pieza('mano',look),n=p[5]
+ if(Number.isInteger(n)){
+  prepararColeccion()
+  const y=Math.floor(n/6)*2
+  return '<span class="manoFoto especial" aria-hidden="true" style="--x:0%;--columna:'+(n%6)*20+'%;--abre:'+y*100/3+'%;--agarra:'+(y+1)*100/3+'%"><i class="abierta"></i><i class="cerrada"></i></span>'
+ }
+ const indice=['clasico','coral','noche','oro'].indexOf(p[1])
  return '<span class="manoFoto" aria-hidden="true" style="--x:'+Math.max(indice,0)*100/3+'%"><i class="abierta"></i><i class="cerrada"></i></span>'
 }
 // Vista previa sin iniciar partida ni gastar monedas.
-function probarMano(b){
+async function probarMano(b){
+ if(b.querySelector('.especial')&&!await prepararColeccion())return toast('No se pudo cargar la mano. Toca para reintentar.')
  const mano=b.querySelector('.manoFoto')
  if(!mano.animate||mano.getAnimations().length)return
  const reducir=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -828,11 +933,17 @@ async function sonar(id,vol=.8,duracion=0,preview=false){
 }
 function gritar(p,preview=true){sonar(p[1],.94,0,preview)}
 const secciones={avatar:'Avatar',mano:'Mano',voz:'Voz',cartas:'Cartas'}
+// Galería opcional para probar cada gesto sin entrar en una cuenta.
+function galeriaManos(){
+ const manos=catalogo.filter(p=>p[0]==='mano'&&Number.isInteger(p[5]))
+ box('Manos de Caída',`<p>Toca una mano para ver el agarre.</p><div class="duo catalogoManos">${manos.map(p=>`<section><button class="muestra mano" aria-label="Probar ${p[2]}" onclick="probarMano(this)">${dibujarMano(true,{mano:p[1]})}</button><b>${p[2]}</b></section>`).join('')}</div><button class="mint" onclick="location.assign('/')">Ir al juego</button>`)
+ modal.addEventListener('close',()=>location.assign('/'),{once:true})
+}
 function tienda(t='avatar'){
  const items=catalogo.filter(x=>x[0]===t)
  box('Tienda y colección',`<b class="yellow">${coin} ${me.coins??0}</b> · +15 por victoria
  <div class="cats">${Object.keys(secciones).map(k=>`<button class="chip ${k===t?'sel':''}" onclick="tienda('${k}')">${secciones[k]}</button>`).join('')}</div>
- <div class="duo">${items.map(p=>{
+ ${t==='mano'?'<p>Toca la imagen para probar el gesto gratis.</p>':''}<div class="duo ${t==='mano'?'catalogoManos':''}">${items.map(p=>{
  const [,id,n,c]=p,look={[t]:id},mio=!c||me.owned?.includes(id),activo=pieza(t,me.look)[1]===id&&me.name&&!me.guest
  const vista=t==='avatar'?avatar(look):t==='mano'?dibujarMano(true,look):t==='voz'?`<button class="escucha" onclick="gritar(catalogo[${catalogo.indexOf(p)}])">▶ ${p[4]}</button>`:carta(-1,look)+carta(0,look)
  const foto=t==='mano'?`<button class="muestra mano" onclick="probarMano(this)" aria-label="Probar ${n}">${vista}</button>`:`<div class="muestra ${t}">${vista}</div>`
@@ -1060,6 +1171,7 @@ async function start(ai){
 function lobby(){root.innerHTML=`<section class="hero"><div class="fan">${carta(22)+carta(0)}</div><div class="fan b">${carta(30)+carta(12)}</div><div class="stars">${rep(8,i=>'<span style="transform:translateY('+Math.pow(i-3.5,2)*1.25+'px)">★</span>')}</div><h1>Caída</h1><div class="flag">${svg('<path fill="#ffc33c" d="M1 22Q105-10 262 7Q114 6 1 22"/><path fill="#28a3eb" d="M25 25Q156 4 252 11Q148 11 25 25"/><path fill="#ff5441" d="M53 28Q149 12 228 15Q147 16 53 28"/>','0 0 264 30')}</div><div class="sub">Baraja venezolana</div></section>
 <div class="kicker">Elige tu modo</div><div class="choices"><button class="mode" onclick="start(true)">${icon(4)}<div><b>Contra la IA</b><span>Juega a tu ritmo</span></div><i>→</i></button><button class="mode" onclick="start(false)">${icon(5)}<div><b>Multijugador</b><span>Busca rival o invita a un amigo</span></div><i>→</i></button></div><div class="kicker">Apuesta por partida</div><div class="tabs">${chips()}</div><div class="hint">${me.name&&!me.guest?'Monedas virtuales · +15 por victoria':'Prueba gratis contra la IA o <button style="padding:0;color:#ffdb85" onclick="auth(true)">crea tu cuenta</button> para jugar en línea.'}</div><div class="cats"><button class="outline" onclick="stats()">Mi perfil</button><button class="outline" onclick="tienda()">Tienda y colección</button></div><a href="/privacidad" style="color:#b4d7ce;font-size:12px">Privacidad</a>`}
 function pintarMesa(){
+ if(me.game?.looks?.some(l=>Number.isInteger(pieza('mano',l)[5])))prepararColeccion()
  let g=me.game
  $('account').innerHTML=(me.name&&!me.guest?'<div class="wallet">'+coin+me.coins+'</div>':'')+'<button class="outline" onclick="'+(me.name&&!me.guest?'stats()':'auth()')+'">'+(me.name?avatar(me.look):icon(3))+(me.name&&!me.guest?me.name:'Iniciar sesión')+'</button>'
  if(!g)return lobby()
@@ -1333,6 +1445,7 @@ async function send(op,data={}){
 }
 // Resuelve el retorno antes de pedir el estado para no perder la solicitud si la mesa está ocupada.
 async function arrancar(){
+ if(new URLSearchParams(location.search).get('manos')==='probar'){lobby();return galeriaManos()}
  if(practica)return send('state')
  render()
  const estado=new URLSearchParams(location.search).get('google')
