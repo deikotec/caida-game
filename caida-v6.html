@@ -700,8 +700,8 @@ function prepararColeccion(){
    const y=f*alto+378
    ctx.drawImage(lienzo,0,y-9,w,7,0,y-1,w,166)
    const degradado=ctx.createLinearGradient(0,y,0,y+165)
-   degradado.addColorStop(0,'black');degradado.addColorStop(1,'transparent')
-   ctx.globalCompositeOperation='destination-in';ctx.fillStyle=degradado;ctx.fillRect(0,y,w,166)
+   degradado.addColorStop(0,'transparent');degradado.addColorStop(1,'black')
+   ctx.globalCompositeOperation='destination-out';ctx.fillStyle=degradado;ctx.fillRect(0,y,w,166)
    ctx.globalCompositeOperation='source-over'
   }
   const blob=await new Promise(ok=>lienzo.toBlob(ok,'image/png'))
