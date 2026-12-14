@@ -6,7 +6,7 @@ import {randomInt,randomBytes,createPublicKey,verify} from 'node:crypto'
 const cliente=process.env.GOOGLE_CLIENT_ID||''
 const page=readFileSync('caida-v6.html','utf8').replace('__CLIENTE_GOOGLE__',/^[\w-]+\.apps\.googleusercontent\.com$/.test(cliente)?cliente:'')
 // Las láminas se guardan en la rama del juego y se sirven como WebP con caché.
-const arteMesa=new Map(['manos','avatares'].map(tipo=>['/arte/'+tipo+'-1.webp',Buffer.from(readFileSync('v6/'+tipo+'.b64','ascii'),'base64')]))
+const arteMesa=new Map(['manos','avatares','coleccion'].map(tipo=>['/arte/'+tipo+'-1.webp',Buffer.from(readFileSync('v6/'+tipo+'.b64','ascii'),'base64')]))
 const retos=new Map(),limites=new Map(),pases=new Map()
 setInterval(()=>{for(const tabla of [retos,limites,pases])for(const [k,v] of tabla)if(v.fin<Date.now())tabla.delete(k)},60000).unref()
 let llaves=[],vence=0
