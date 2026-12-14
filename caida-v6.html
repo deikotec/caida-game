@@ -182,11 +182,11 @@ $('decor').innerHTML=rep(2,j=>'<div class="palm '+(j?'right':'')+'">'+svg(rep(4,
 let vozCantos=true,finAviso
 try{vozCantos=localStorage.getItem('voz-caida')!=='no'}catch{}
 function botonVoz(){
- return '<button class="vozCantos" aria-label="Voz de los cantos del rival" aria-pressed="'+vozCantos+'" onclick="cambiarVoz(this)">'+(vozCantos?'🔊':'🔇')+'</button>'
+ return '<button class="vozCantos" aria-label="Sonido de la mesa y voces" aria-pressed="'+vozCantos+'" onclick="cambiarVoz(this)">'+(vozCantos?'🔊':'🔇')+'</button>'
 }
 function cambiarVoz(b){
  vozCantos=!vozCantos
- if(!vozCantos)globalThis.speechSynthesis?.cancel()
+ if(!vozCantos)silencio()
  try{localStorage.setItem('voz-caida',vozCantos?'si':'no')}catch{}
  b.outerHTML=botonVoz()
 }
@@ -205,15 +205,7 @@ function anunciarRival(g,m){
  aviso.innerHTML='<small>'+g.names[m.i]+' canta</small><strong>¡'+m.canto+'!</strong><span>'+resultadoCanto(m)+'</span>'
  aviso.hidden=false
  finAviso=setTimeout(()=>{aviso.hidden=true;aviso.textContent=''},2350)
- if(vozCantos&&globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance){
-  try{
-   const voz=new SpeechSynthesisUtterance('¡'+m.canto+'!')
-   voz.lang='es-VE';voz.rate=.94
-   const local=speechSynthesis.getVoices().find(v=>v.localService&&v.lang.startsWith('es'))
-   if(local)voz.voice=local
-   speechSynthesis.speak(voz)
-  }catch{}
- }
+ if(vozCantos)sonar(m.canto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))
 }
 
 // Las posiciones se miden sobre la mesa real para respetar pantallas y filas distintas.
@@ -244,6 +236,7 @@ async function mover(el,frames,duracion,delay=0){
 }
 // El reverso se mantiene hasta media vuelta. La sombra sigue la altura del arco.
 async function lanzar(c,origen,destino,voltear,retardo=0,reparto=false){
+ sonar('carta',reparto?.23:.44,.29)
  const el=ficha(c,origen,voltear)
  const lado=destino.x>origen.x?1:-1
  const medio={x:(origen.x+destino.x)/2+lado*12,y:(origen.y+destino.y)/2-(reparto?16:27),w:Math.max(origen.w,destino.w)*1.09}
@@ -357,6 +350,7 @@ function ajustar(prev,excluir=[]){
 }
 // Se agrupan las cartas en orden de arrastre y después se guardan boca abajo.
 async function recoger(elementos,centro,dueno){
+ sonar('recoge',.42,.58)
  const pila=punto(uno('#pila'+dueno))
  const grupo=elementos.map(({el,c},k)=>{
   const p=punto(el),f=ficha(c,p,true)
@@ -373,7 +367,8 @@ async function recoger(elementos,centro,dueno){
 // El golpe se centra en el tapete, sin contar el panel lateral del historial.
 function celebrarCaida(m){
  if(!m?.caida)return
- if(vozCantos)gritar(pieza('voz',me.game.looks?.[m.i]))
+ sonar('golpe',.86,.8)
+ if(vozCantos)gritar(pieza('voz',me.game.looks?.[m.i]),false)
  const mesa=uno('.centro')
  if(!mesa)return
  const {x,y}=punto(mesa)
@@ -560,6 +555,7 @@ async function stats(){
  box(avatar(me.look)+' '+me.name,`<b class="yellow">${coin} ${me.coins} disponibles</b>
  <div class="duo">${modos.map((m,i)=>`<section><b>${i?'Contra la IA':'Multijugador'}</b><p>${m.ganadas} V · ${m.total-m.ganadas} D</p><strong>${m.total?Math.round(m.ganadas*100/m.total)+'%':'—'}</strong><p>Racha actual · ${m.actual}<br>Mejor racha · ${m.record}</p></section>`).join('')}</div>
  ${!me.game?'<button class="gold" onclick="tienda()">Tienda y colección</button>':''}
+ ${!me.guest&&!me.game?`<p>${me.conCorreo?'✓ Correo verificado':''} ${me.conGoogle?'✓ Google':''}</p>${!me.conCorreo||(clienteGoogle&&!me.conGoogle)?'<button class="outline" onclick="auth(false,true)">Vincular '+(!me.conCorreo?'correo':'Google')+'</button>':''}`:''}
  <h3>Historial · ${lista.length}</h3>
  <div class="lista6">${lista.map(x=>`<button onclick="detalle('${x.code}')"><b class="${x.win?'yellow':''}">${x.win?'Victoria':'Derrota'} · ${x.score.join(' – ')}</b> · ${x.rival}<br><small>${new Date(x.fecha).toLocaleString('es')} · ${x.neto>0?'+':''}${x.neto} monedas ›</small></button>`).join('')||'<p>Tu primera partida aparecerá aquí.</p>'}</div>
  ${!me.game?`<button onclick="send('logout')">Cerrar sesión</button>`:''}`)
@@ -568,15 +564,38 @@ async function detalle(code){
  const g=await consultar('detalle',code)
  if(g)box('Partida '+code,'<button class="outline" onclick="stats()">← Mi perfil</button><div class="lista6">'+filas(g)+'</div>')
 }
-// La voz se reproduce en el dispositivo. El rival también puede silenciarla.
-function gritar(p){
- if(!globalThis.speechSynthesis)return toast(p[4])
- const v=new SpeechSynthesisUtterance(p[4])
- v.lang='es-VE';v.pitch=p[5]
- const es=speechSynthesis.getVoices().filter(x=>x.lang.startsWith('es'))
- if(es.length)v.voice=es.find(x=>x.lang==='es-VE')||es[0]
- speechSynthesis.cancel();speechSynthesis.speak(v)
+// Audio original de ElevenLabs. Se decodifica una sola vez tras un gesto del jugador.
+const banco=new Map(),activos=new Set()
+let contexto,locucion,serieVoz=0
+function activarAudio(){
+ try{
+  contexto??=new (window.AudioContext||window.webkitAudioContext)()
+  if(contexto.state==='suspended')contexto.resume().catch(()=>{})
+  for(const id of ["caida","otra","toma","pana","patrulla","ronda","vigia","golpe","trivilin","registro","recoge","carta"])if(!banco.has(id)){
+   banco.set(id,fetch('https://pxmwxjemratgxnkfpamc.supabase.co/storage/v1/object/public/mesa/'+id+'.mp3').then(r=>r.arrayBuffer()).then(buf=>contexto.decodeAudioData(buf)).catch(()=>null))
+  }
+ }catch{}
 }
+for(const ev of ['pointerdown','keydown','touchend'])document.addEventListener(ev,activarAudio,{passive:true})
+function silencio(){serieVoz++;for(const a of activos)try{a.stop()}catch{}}
+async function sonar(id,vol=.8,duracion=0,preview=false){
+ if(!vozCantos&&!preview)return
+ const voz=!duracion,turno=voz?++serieVoz:serieVoz,inicio=performance.now()
+ if(!contexto)activarAudio()
+ try{
+  const clip=await banco.get(id)
+  if(!clip||contexto.state!=='running'){if(preview)toast('Activa el sonido y vuelve a probar.');return}
+  if((!vozCantos&&!preview)||(voz&&turno!==serieVoz)||(!voz&&performance.now()-inicio>260))return
+  const a=contexto.createBufferSource(),g=contexto.createGain(),t=contexto.currentTime
+  a.buffer=clip;a.connect(g);g.connect(contexto.destination)
+  if(voz){if(locucion)locucion.stop();locucion=a}
+  const largo=Math.min(clip.duration,duracion||clip.duration)
+  g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol,t+Math.max(0,largo-.055));g.gain.linearRampToValueAtTime(0,t+largo)
+  activos.add(a);a.onended=()=>{activos.delete(a);if(a===locucion)locucion=null;a.disconnect();g.disconnect()}
+  a.start(t,0,largo)
+ }catch{}
+}
+function gritar(p,preview=true){sonar(p[1],.94,0,preview)}
 const secciones={avatar:'Avatar',mano:'Mano',voz:'Voz',cartas:'Cartas'}
 function tienda(t='avatar'){
  const items=catalogo.filter(x=>x[0]===t)
@@ -586,7 +605,7 @@ function tienda(t='avatar'){
  const [,id,n,c]=p,look={[t]:id},mio=!c||me.owned?.includes(id),activo=pieza(t,me.look)[1]===id&&me.name&&!me.guest
  const vista=t==='avatar'?p[4]:t==='mano'?dibujarMano(true,look).replaceAll('tonoMano',id+'piel').replaceAll('telaMano',id+'tela'):t==='voz'?`<button class="escucha" onclick="gritar(catalogo[${catalogo.indexOf(p)}])">▶ ${p[4]}</button>`:carta(-1,look)+carta(0,look)
  return `<section><div class="muestra ${t}">${vista}</div><b>${n}</b><button class="${activo?'':'outline'}" ${activo?'disabled':''} onclick="elegir('${id}')">${activo?'Equipado':mio?'Equipar':coin+' '+c}</button></section>`
- }).join('')}</div><small>Artículos permanentes · Monedas virtuales</small>`)
+ }).join('')}</div><small>Artículos permanentes · Monedas virtuales<br>Audio generado con ElevenLabs</small>`)
  modal.scrollTop=0
 }
 function elegir(id){
@@ -602,9 +621,52 @@ const coin='<span class="coin">★</span>',modal=$('modal'),root=$('root')
 function toast(t){let x=$('msg');x.textContent=t;x.showPopover();clearTimeout(timer);timer=setTimeout(()=>x.hidePopover(),3500)}
 function box(t,b){modal.innerHTML='<button class="x" aria-label="Cerrar" onclick="modal.close()">×</button><h2>'+t+'</h2>'+b;modal.showModal()}
 function rules(){box('Cómo jugar','<div class="rules"><p><b>Gana con 24 puntos.</b> Dos jugadores, cuatro cartas en mesa y tres por mano. Los palos no influyen. El sorteo decide quién echa la primera mesa. Elige 1, 2, 3, 4 o 4, 3, 2, 1. Cada coincidencia suma su valor. Sin aciertos, el siguiente gana un punto y abre el juego. Tras la echada juega primero quien no repartió.</p><p><b>Toca una carta.</b> Si coincide con otra de la mesa recoges ambas y arrastras los valores consecutivos superiores. Después del 7 van 10, 11 y 12. Si no coincide se queda en la mesa.</p><p><b>¡Caída!</b> Iguala la última carta suelta del rival, marcada en amarillo. Del 1 al 7 ganas 1 punto. El 10, 11 y 12 dan 2, 3 y 4. Vaciar la mesa con cartas en el mazo suma 4 más.</p><p><b>Canto automático.</b> Se comparan las dos manos al repartir. Ronda (par) vale como una caída. Patrulla (tres seguidas) da 6, vigía (par y número vecino) 7 y registro (1, 11, 12) 8. Solo cobra el canto más alto, al lanzar su dueño la primera carta. En Patrulla gana la secuencia más alta y en Ronda el par más alto. En Vigía se compara el par y después la carta vecina. En empate exacto gana quien juega primero. Trivilín (tres iguales) gana de inmediato.</p><p><b>Conteo.</b> La última captura se lleva el resto. Cada carta por encima de 20 suma un punto. Se alterna el reparto hasta ganar.</p><p><b>Apuestas virtuales.</b> Cada jugador reserva su apuesta y quien gana cobra el bote. Abandonar o agotar 120 segundos en línea implica perder. Sin dinero real ni canjes.</p><a href="https://www.cartasvenezolanas.com/reglas" target="_blank" rel="noopener">Referencia de la variante caraqueña ↗</a></div>')}
-function auth(reg=false){if(me.game&&me.game.win==null)return toast('Termina la partida primero.')
- box(reg?'Crear cuenta':'Iniciar sesión','<p>'+(reg?'Recibe 1.000 monedas virtuales de bienvenida.':'Entra con tu usuario de Caída.')+'</p><form id="form"><input name="user" aria-label="Usuario" placeholder="Usuario" required minlength="3" maxlength="16" autocomplete="username"><input name="pw" aria-label="Contraseña" type="password" placeholder="Contraseña · mínimo 8 caracteres" autocomplete="'+(reg?'new':'current')+'-password" required minlength="8" maxlength="128"><button class="gold">'+(reg?'Crear mi cuenta':'Entrar')+'</button></form><button onclick="auth('+!reg+')">'+(reg?'Ya tengo cuenta':'Crear una cuenta gratis')+'</button>')
- $('form').onsubmit=e=>{e.preventDefault();send(reg?'register':'login',{name:e.target.user.value.trim(),pass:e.target.pw.value})}}
+// El jugador puede seguir entrando con su apodo de la versión anterior.
+const clienteGoogle='__CLIENTE_GOOGLE__'
+function botonGoogle(link=false){
+ if(!clienteGoogle||!$('googleBtn'))return
+ function montar(){
+  const el=$('googleBtn')
+  if(!el)return
+  google.accounts.id.initialize({client_id:clienteGoogle,auto_select:false,callback:r=>{
+   if(!$('googleBtn')||el!==$('googleBtn')||!modal.open)return
+   send('google',{jwt:r.credential,link,pass:$('claveG')?.value,name:$('apodo')?.value.trim()})
+  }})
+  google.accounts.id.renderButton(el,{type:'standard',theme:'filled_blue',size:'large',text:'continue_with',locale:'es'})
+ }
+ if(globalThis.google?.accounts)return montar()
+ const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=montar;s.onerror=()=>toast('Google no está disponible. Usa tu correo.');document.head.append(s)
+}
+function auth(reg=false,link=false){
+ if(me.game&&me.game.win==null)return toast('Termina la partida primero.')
+ const alta=reg||link
+ box(link?'Vincular cuenta':reg?'Crear cuenta':'Iniciar sesión',`
+ <p>${link?'Conserva tus partidas, monedas y colección.':reg?'Elige tu apodo y recibe 1.000 monedas.':'Entra con tu apodo o correo vinculado.'}</p>
+ <form id="form">
+ ${reg&&!link?'<input id="apodo" aria-label="Apodo" placeholder="Apodo · 3 a 16 caracteres" pattern="[a-zA-Z0-9_]{3,16}" required maxlength="16" autocomplete="nickname">':''}
+ ${!link||!me.conCorreo?`<input id="usuario6" aria-label="${alta?'Correo electrónico':'Usuario o correo'}" placeholder="${alta?'Correo electrónico':'Usuario o correo'}" type="${alta?'email':'text'}" required maxlength="254" autocomplete="${alta?'email':'username'}">`:''}
+ <input id="claveG" type="password" aria-label="Contraseña" placeholder="${link&&me.clave?'Contraseña actual':'Contraseña · mínimo 8 caracteres'}" autocomplete="${reg&&!link||link&&!me.clave?'new':'current'}-password" required minlength="8" maxlength="128">
+ ${link&&me.conCorreo?'':`<button class="gold" id="enviar6">${alta?'Enviar código al correo':'Entrar'}</button>`}
+ </form>
+ ${clienteGoogle&&(!link||!me.conGoogle)?'<div id="googleBtn" style="display:flex;justify-content:center;margin:14px auto"></div>':''}
+ ${link?'':`<button onclick="auth(${!reg})">${reg?'Ya tengo cuenta':'Crear una cuenta gratis'}</button>`}`)
+ botonGoogle(link)
+ $('form').onsubmit=async e=>{
+  e.preventDefault()
+  const name=$('apodo')?.value.trim(),pass=$('claveG').value,email=$('usuario6')?.value.trim()
+  if(!alta)return send('login',{name:email,pass})
+  if(!email)return
+  const b=$('enviar6');b.disabled=true;b.textContent='Enviando…'
+  try{
+   const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'codigo',email,link})})
+   const v=await r.json()
+   if(!b.isConnected||!modal.open)return
+   if(!v.reto)return toast(v.error||'No se pudo enviar el código.')
+   box('Revisa tu correo',`<p>Escribe el código de seis cifras de Caída Criolla. Caduca en 10 minutos.</p><form id="verificar"><input id="pin6" aria-label="Código de verificación" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required style="text-align:center;letter-spacing:7px"><button class="gold">${link?'Vincular correo':'Verificar y crear cuenta'}</button></form><button onclick="auth(${reg},${link})">Volver a solicitar código</button>`)
+   $('verificar').onsubmit=ev=>{ev.preventDefault();send('correo',{link,name,pass,reto:v.reto,pin:$('pin6').value})}
+  }catch{toast('Error de conexión. Intenta de nuevo.')}finally{b.disabled=false;b.textContent='Enviar código al correo'}
+ }
+}
 function home(){if(moviendo||busy)return;if(me.game?.win!=null){delete me.game;stamp='';render()}else if(me.game)leave();else modal.close()}
 function leave(){if(moviendo||busy)return;box(me.game.names?'¿Abandonar partida?':'¿Cancelar búsqueda?','<p>'+(me.game.names?'Perderás la partida y la apuesta.':'Recuperarás tu apuesta completa.')+'</p><button class="gold" onclick="send(\'leave\')">Confirmar</button><button onclick="modal.close()">Volver</button>')}
 function chips(){return [0,50,100,250].map(n=>'<button class="chip '+(n===bet?'sel':'')+'" onclick="bet='+n+';document.querySelectorAll(\'.tabs\').forEach(t=>t.innerHTML=chips())">'+(n?coin+n:'Gratis')+'</button>').join('')}
@@ -691,7 +753,7 @@ async function send(op,data={}){
  if(v.error)return toast(v.error)
  if(v.sinCambios){if($('clock'))$('clock').textContent=v.left;return}
  let key=[v.name,v.coins,v.game?.code,v.game?.rev,v.game?.names?'':v.game?.left].join('/')
- if(key!==stamp||op!=='state'){stamp=key;if(op!=='state'||v.game?.win!=null||v.game?.names&&!me.game?.names)modal.close();let anterior=me.game;me=v;if(v.game?.pendiente&&!anterior?.pendiente)calmaHasta=Date.now()+950;await presentar(anterior,v.game);if(data.item)tienda(catalogo.find(x=>x[1]===data.item)[0])}
+ if(key!==stamp||op!=='state'){stamp=key;if(op!=='state'||v.game?.win!=null||v.game?.names&&!me.game?.names)modal.close();let anterior=me.game;me=v;if(v.game?.pendiente&&!anterior?.pendiente)calmaHasta=Date.now()+950;await presentar(anterior,v.game);if(op==="correo"||op==="google")toast(data.link?"Cuenta vinculada":"¡Bienvenido a Caída!");if(data.item)tienda(catalogo.find(x=>x[1]===data.item)[0])}
  else if($('clock'))$('clock').textContent=v.game.left
  }catch(e){toast('Error de conexión. Vuelve a intentarlo.')}finally{busy=false}
 }
