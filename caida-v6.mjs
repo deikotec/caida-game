@@ -5,10 +5,10 @@ import {randomInt,randomBytes,createPublicKey,verify} from 'node:crypto'
 // Google Identity Services solo necesita el identificador público de cliente web.
 const cliente=process.env.GOOGLE_CLIENT_ID||''
 const page=readFileSync('caida-v6.html','utf8').replace('__CLIENTE_GOOGLE__',/^[\w-]+\.apps\.googleusercontent\.com$/.test(cliente)?cliente:'')
-const retos=new Map(),limites=new Map()
-setInterval(()=>{for(const tabla of [retos,limites])for(const [k,v] of tabla)if(v.fin<Date.now())tabla.delete(k)},60000).unref()
+const retos=new Map(),limites=new Map(),pases=new Map()
+setInterval(()=>{for(const tabla of [retos,limites,pases])for(const [k,v] of tabla)if(v.fin<Date.now())tabla.delete(k)},60000).unref()
 let llaves=[],vence=0
-async function google(jwt){
+async function google(jwt,nonce){
  if(!cliente||typeof jwt!=='string')return
  const partes=jwt.split('.')
  if(partes.length!==3)return
@@ -23,7 +23,7 @@ async function google(jwt){
  const k=llaves.find(x=>x.kid===h.kid)
  if(!k||!verify('RSA-SHA256',Buffer.from(a+'.'+b),createPublicKey({key:k,format:'jwk'}),Buffer.from(f,'base64url')))return
  const p=leer(b)
- if(p.aud===cliente&&['accounts.google.com','https://accounts.google.com'].includes(p.iss)&&p.exp>Date.now()/1000&&p.email_verified===true&&typeof p.sub==='string'&&p.sub)return {sub:p.sub}
+ if(nonce&&p.nonce===nonce&&p.aud===cliente&&['accounts.google.com','https://accounts.google.com'].includes(p.iss)&&p.exp>Date.now()/1000&&p.email_verified===true&&typeof p.sub==='string'&&p.sub)return {sub:p.sub}
 }
 if(!process.env.PUENTE)throw Error('Falta configurar el puente privado')
 // Limita los intentos de acceso y la creación masiva de usuarios durante la prueba.
@@ -50,6 +50,26 @@ const servidor=createServer(async(req,res)=>{
   if(!['GET','HEAD','POST'].includes(req.method))return fallo(405,'Método inválido')
   const url=new URL(req.url,'https://'+req.headers.host)
   if(url.host!==req.headers.host||url.protocol!=='https:')return fallo(400,'Dirección inválida')
+  // Google envía el token por POST. Nunca lo añadimos a la URL ni al almacenamiento del navegador.
+  if(url.pathname==='/auth/google'){
+   const volver=estado=>{res.writeHead(303,{Location:'/?google='+estado});res.end()}
+   if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return volver('cancelado')
+   let datos=''
+   req.setEncoding('utf8')
+   for await(const trozo of req){datos+=trozo;if(datos.length>16384)return volver('error')}
+   const form=new URLSearchParams(datos)
+   const cookies=String(req.headers.cookie||'').split(/;\s*/)
+   const leer=k=>cookies.find(x=>x.startsWith(k+'='))?.slice(k.length+1)
+   const csrf=leer('g_csrf_token'),nonce=leer('__Host-caidaInicio')
+   if(!csrf||csrf!==form.get('g_csrf_token')||!nonce)return volver('cookies')
+   const acceso=await google(form.get('credential'),nonce).catch(()=>null)
+   if(!acceso)return volver('error')
+   // El pase se consume una sola vez cuando el navegador ya ha regresado al juego.
+   const ticket=randomBytes(32).toString('hex')
+   pases.set(ticket,{acceso,fin:Date.now()+300000})
+   res.setHeader('Set-Cookie',['__Host-caidaInicio=; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=0','__Host-caidaPase='+ticket+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=300'])
+   return volver('ok')
+  }
   // Información accesible antes de identificarse, sin cargar scripts de terceros.
   if(url.pathname==='/privacidad'){
    res.setHeader('content-type','text/html;charset=utf-8')
@@ -80,7 +100,12 @@ const servidor=createServer(async(req,res)=>{
    const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').at(-1).trim()
    if(!permitir(ip,['login','register','guest','codigo','correo','google'].includes(x.op)))return fallo(429,'Demasiadas solicitudes. Espera un minuto.')
   }
-  if(url.pathname==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(page)}
+  if(url.pathname==='/'){
+   const nonce=randomBytes(24).toString('hex')
+   res.setHeader('Set-Cookie','__Host-caidaInicio='+nonce+'; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=3600')
+   res.setHeader('content-type','text/html;charset=utf-8')
+   return res.end(page.replace('__NONCE_GOOGLE__',nonce))
+  }
   if(req.headers['content-type']!=='application/json'||(req.headers.origin&&req.headers.origin!==url.origin))return fallo(403,'Origen inválido')
   const sesion=req.headers.cookie?.match(/(?:^|; *)caida6=([a-f0-9]{64})\b/)?.[1]||''
   // Solo se remiten identidades verificadas aquí. No se reenvían cabeceras del navegador.
@@ -106,9 +131,11 @@ const servidor=createServer(async(req,res)=>{
    retos.delete(x.reto);acceso={email:v.email}
   }
   if(x.op==='google'){
-   acceso=await google(x.jwt).catch(()=>null)
-   if(!acceso)return fallo(400,'Google no pudo verificar la cuenta.')
-   delete x.jwt;body=JSON.stringify(x)
+   const ticket=req.headers.cookie?.match(/(?:^|; *)__Host-caidaPase=([a-f0-9]{64})\b/)?.[1]
+   const pase=pases.get(ticket)
+   if(!pase||pase.fin<Date.now())return fallo(400,'El acceso ha caducado. Vuelve a elegir tu cuenta de Google.')
+   pases.delete(ticket)
+   acceso=pase.acceso
   }
   const resp=await fetch('https://pxmwxjemratgxnkfpamc.supabase.co/functions/v1/caida',{method:'POST',headers:{'content-type':'application/json','x-puente':process.env.PUENTE,'x-sesion':sesion,'x-acceso':JSON.stringify(acceso)},body,signal:AbortSignal.timeout(25000)})
   const {data,cookie}=await resp.json()
