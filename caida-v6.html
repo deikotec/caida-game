@@ -157,6 +157,14 @@ body:has(.board) header{display:none}body:has(.board) .felt{min-height:100svh}
 #modal .duo section{min-width:0}
 @media(max-width:500px){#account .retrato{width:24px;height:24px;margin:-4px 4px -4px 0}.muestra .retrato{width:75px;height:75px}.muestra.avatar{height:87px}}
 @media(max-height:500px){.player b .retrato{width:19px;margin:0 2px}}
+
+/* El botón grande permite copiar la clave con una sola pulsación. */
+.esperaSala{width:min(100%,390px);margin:clamp(20px,7vh,80px) auto;padding:24px 18px 12px;border:1px solid #deb96d66;background:#063434;border-radius:24px;box-shadow:0 12px 40px #00191955}
+.esperaSala button{width:100%;margin:7px auto;min-height:46px;max-width:none}
+.claveSala{font:bold clamp(23px,7vw,32px) monospace;letter-spacing:.11em;color:#ffda8b;user-select:text}
+.esperaSala .claveSala{background:#002426;border:1px dashed #e2bd78a8;border-radius:15px;display:block;padding:17px 4px;margin:12px auto 16px}
+.claveSala span{display:block;font:600 14px system-ui;letter-spacing:0;color:#a6f1db;margin-top:8px}
+#tiempoSala{font-variant-numeric:tabular-nums}
 </style>
 <header><button class="brand" onclick="home()" id="logo"></button><nav id="nav"></nav><div id="account"></div></header>
 <div class="felt"><div class="frame"></div><div id="decor"></div><div class="partida"><main id="root"></main>
@@ -657,7 +665,7 @@ function botonGoogle(link=false){
   inicioG=true
   google.accounts.id.renderButton(el,{type:'standard',theme:'filled_blue',size:'large',text:'continue_with',locale:'es',click_listener:()=>{
    // Conservamos únicamente el apodo y la intención. La contraseña se solicita a la vuelta.
-   try{sessionStorage.setItem('vueltaGoogle',JSON.stringify({name:$('apodo')?.value.trim(),link:el.dataset.vincular==='si',hora:Date.now()}))}catch{}
+   try{sessionStorage.setItem('vueltaGoogle',JSON.stringify({sala:invitacion?enlaceSala(invitacion):null,name:$('apodo')?.value.trim(),link:el.dataset.vincular==='si',hora:Date.now()}))}catch{}
    toast('Abriendo Google…')
   }})
  }
@@ -699,12 +707,78 @@ function auth(reg=false,link=false){
 }
 function home(){if(moviendo||busy)return;if(me.game?.win!=null){delete me.game;stamp='';render()}else if(me.game)leave();else modal.close()}
 function leave(){if(moviendo||busy)return;box(me.game.names?'¿Abandonar partida?':'¿Cancelar búsqueda?','<p>'+(me.game.names?'Perderás la partida y la apuesta.':'Recuperarás tu apuesta completa.')+'</p><button class="gold" onclick="send(\'leave\')">Confirmar</button><button onclick="modal.close()">Volver</button>')}
+// Las invitaciones solo preparan la mesa. El servidor valida el saldo, la sala y el importe al confirmar.
+function leerSala(valor){
+ const t=valor.trim()
+ if(/^[a-f0-9]{8}$/i.test(t))return {code:t.toUpperCase(),bet}
+ try{
+  const u=new URL(t),c=u.searchParams.get('sala')||'',b=u.searchParams.get('apuesta')
+  if(u.origin===location.origin&&u.pathname==='/'&&/^[a-f0-9]{8}$/i.test(c)&&['0','50','100','250'].includes(b))return {code:c.toUpperCase(),bet:Number(b)}
+ }catch{}
+ return null
+}
+const enlaceSala=g=>location.origin+'/?sala='+g.code+'&apuesta='+g.bet
+const precioSala=b=>b?b+' monedas por jugador':'Partida gratis'
+let invitacion=null
+function mostrarInvitacion(){
+ const s=invitacion
+ if(!s)return
+ if(me.game){if(me.game.code!==s.code)toast('Ya tienes una mesa abierta. Vuelve a abrir el enlace al terminar.');invitacion=null;return}
+ const dentro=me.name&&!me.guest
+ box('Invitación a jugar',`<p class="claveSala">${s.code}</p><p>${precioSala(s.bet)}</p>${dentro?'<button class="mint" onclick="entrarSala()">Unirme'+(s.bet?' por '+s.bet+' monedas':' gratis')+'</button>':'<p>Entra en tu cuenta para confirmar la invitación.</p><button class="mint" onclick="auth()">Iniciar sesión</button><button class="outline" onclick="auth(true)">Crear cuenta</button>'}<button onclick="modal.close()">Ahora no</button>`)
+ modal.onclose=()=>{if(!modal.open){invitacion=null;modal.onclose=null}}
+}
+function entrarSala(){
+ if(busy||!invitacion)return
+ send('join',{...invitacion})
+}
+function recibirSala(){
+ if(!new URLSearchParams(location.search).has('sala'))return
+ invitacion=leerSala(location.href)
+ history.replaceState(null,'','/')
+ if(invitacion)mostrarInvitacion()
+ else toast('Enlace de sala incorrecto. Pide otra invitación.')
+}
+// Si el navegador bloquea el portapapeles, dejamos el texto seleccionado para copiar a mano.
+async function copiarSala(link=false){
+ const g=me.game
+ if(!g||g.names)return
+ const valor=link?enlaceSala(g):g.code
+ try{await navigator.clipboard.writeText(valor);toast(link?'Enlace copiado':'Código copiado')}
+ catch{
+  if(me.game?.code!==g.code||me.game.names)return
+  box(link?'Copiar enlace':'Copiar código','<p>Selecciona Copiar en tu dispositivo.</p><input readonly aria-label="Invitación" id="textoSala"><button onclick="modal.close()">Volver a la sala</button>')
+  const campo=$('textoSala');campo.value=valor;campo.focus();campo.select()
+ }
+}
+async function compartirSala(){
+ const g=me.game
+ if(!g||g.names)return
+ try{await navigator.share({title:'Caída Criolla',text:'¡Juguemos Caída! Sala '+g.code+' · '+precioSala(g.bet)+'.',url:enlaceSala(g)})}
+ catch(e){if(e.name!=='AbortError'&&me.game?.code===g.code)copiarSala(true)}
+}
+function esperaSala(g){
+ // Actualizar únicamente el reloj evita interrumpir una pulsación al consultar el estado.
+ const reloj=$('tiempoSala'),t=Math.max(0,g.left),resto=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+ if(reloj&&reloj.dataset.codigo===g.code){reloj.textContent=resto;return}
+ root.innerHTML=`<section class="esperaSala"><div class="kicker">Esperando rival</div><h2>${g.quick?'Buscando partida…':'Invita a un amigo'}</h2><p>${precioSala(g.bet)}</p>
+ ${g.quick?'':`<button class="claveSala" aria-label="Copiar código ${g.code}" onclick="copiarSala()">${g.code}<span>Copiar código</span></button>
+ ${navigator.share?'<button class="mint" onclick="compartirSala()">Compartir invitación</button>':''}
+ <button class="${navigator.share?'outline':'mint'}" onclick="copiarSala(true)">Copiar enlace</button>`}
+ <p>${g.quick?'Tiempo restante':'La sala caduca en'} <b class="yellow" id="tiempoSala" data-codigo="${g.code}">${resto}</b></p><button onclick="leave()">${g.quick?'Cancelar búsqueda':'Cancelar sala'}</button></section>`
+}
 function chips(){return [0,50,100,250].map(n=>'<button class="chip '+(n===bet?'sel':'')+'" onclick="bet='+n+';document.querySelectorAll(\'.tabs\').forEach(t=>t.innerHTML=chips())">'+(n?coin+n:'Gratis')+'</button>').join('')}
 async function start(ai){
  if((!ai||bet)&&(!me.name||me.guest))return auth(true)
  if(ai){if(!me.name)await send('guest');if(me.name)send('bot');return}
- box('Multijugador','<p>Apuesta por jugador</p><div class="tabs">'+chips()+'</div><button class="mint" onclick="send(\'quick\')">Buscar rival</button><button class="outline" onclick="send(\'room\')">Crear sala privada</button><p>O entra con el código de un amigo</p><form id="join"><input required maxlength="8" placeholder="Código de sala" aria-label="Código de sala"><button class="gold">Unirme a la mesa</button></form>')
- $('join').onsubmit=e=>{e.preventDefault();send('join',{code:e.target[0].value.trim().toUpperCase()})}
+ box('Multijugador',`<p>Apuesta por jugador</p><div class="tabs">${chips()}</div><button class="mint" onclick="send('room')">Crear sala privada</button><p>Comparte un enlace o un código con tu amigo.</p><form id="join"><input required maxlength="500" placeholder="Pega el código o enlace" aria-label="Código o enlace de sala" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="gold">Unirme a la mesa</button></form><hr style="border:0;border-top:1px solid #fff3;margin:18px 0"><button class="outline" onclick="send('quick')">Buscar rival al azar</button>`)
+ $('join').onsubmit=e=>{
+  e.preventDefault()
+  const t=e.target[0].value.trim(),s=leerSala(t)
+  if(!s)return toast('Usa el código de 8 caracteres o el enlace de Caída.')
+  if(t.length===8)return send('join',s)
+  invitacion=s;mostrarInvitacion()
+ }
 }
 function lobby(){root.innerHTML=`<section class="hero"><div class="fan">${carta(22)+carta(0)}</div><div class="fan b">${carta(30)+carta(12)}</div><div class="stars">${rep(8,i=>'<span style="transform:translateY('+Math.pow(i-3.5,2)*1.25+'px)">★</span>')}</div><h1>Caída</h1><div class="flag">${svg('<path fill="#ffc33c" d="M1 22Q105-10 262 7Q114 6 1 22"/><path fill="#28a3eb" d="M25 25Q156 4 252 11Q148 11 25 25"/><path fill="#ff5441" d="M53 28Q149 12 228 15Q147 16 53 28"/>','0 0 264 30')}</div><div class="sub">Baraja venezolana</div></section>
 <div class="kicker">Elige tu modo</div><div class="choices"><button class="mode" onclick="start(true)">${icon(4)}<div><b>Contra la IA</b><span>Juega a tu ritmo</span></div><i>→</i></button><button class="mode" onclick="start(false)">${icon(5)}<div><b>Multijugador</b><span>Busca rival o invita a un amigo</span></div><i>→</i></button></div><div class="kicker">Apuesta por partida</div><div class="tabs">${chips()}</div><div class="hint">${me.name&&!me.guest?'Monedas virtuales · +15 por victoria':'Prueba gratis contra la IA o <button style="padding:0;color:#ffdb85" onclick="auth(true)">crea tu cuenta</button> para jugar en línea.'}</div><div class="cats"><button class="outline" onclick="stats()">Mi perfil</button><button class="outline" onclick="tienda()">Tienda y colección</button></div><a href="/privacidad" style="color:#b4d7ce;font-size:12px">Privacidad</a>`}
@@ -712,7 +786,7 @@ function pintarMesa(){
  let g=me.game
  $('account').innerHTML=(me.name&&!me.guest?'<div class="wallet">'+coin+me.coins+'</div>':'')+'<button class="outline" onclick="'+(me.name&&!me.guest?'stats()':'auth()')+'">'+(me.name?avatar(me.look):icon(3))+(me.name&&!me.guest?me.name:'Iniciar sesión')+'</button>'
  if(!g)return lobby()
- if(!g.names){root.innerHTML='<div style="padding:14vh 0"><div class="kicker">Esperando rival</div><h2>'+(g.quick?'Buscando partida…':'Sala privada')+'</h2><h2 class="yellow">'+g.code+'</h2><p>Comparte este código y la apuesta de '+g.bet+' monedas.<br>La sala caduca en '+g.left+' s.</p><button class="outline" onclick="leave()">Cancelar</button></div>';return}
+ if(!g.names)return esperaSala(g)
  let i=g.i,j=1-i,my=g.turn===i,end=g.win!=null
  if(g.pendiente&&!end){root.innerHTML=eleccion(g);return}
  const player=k=>'<div class="player"><b>'+avatar(g.looks[k])+' '+(k===i?'Tú':g.names[k])+'</b><span class="score" id="score'+k+'">'+g.score[k]+' / 24</span><span class="montoncito" id="pila'+k+'">'+carta(-1)+'</span><span>'+g.count[k]+' cartas</span>'+(k===j?botonVoz():'')+'</div>'
@@ -780,10 +854,15 @@ async function send(op,data={}){
  busy=true
  try{
  let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,bet,compacto:!!me.game?.names,code:me.game?.code,rev:me.game?.rev,...data})}),v=await res.json()
- if(v.error)return toast(v.error)
+ if(v.error){
+  if(op==='join'&&invitacion){invitacion=null;modal.close();start(false)}
+  return toast(v.error)
+ }
  if(v.sinCambios){if($('clock'))$('clock').textContent=v.left;return}
  let key=[v.name,v.coins,v.game?.code,v.game?.rev,v.game?.names?'':v.game?.left].join('/')
- if(key!==stamp||op!=='state'){stamp=key;if(op!=='state'||v.game?.win!=null||v.game?.names&&!me.game?.names)modal.close();let anterior=me.game;me=v;if(v.game?.pendiente&&!anterior?.pendiente)calmaHasta=Date.now()+950;await presentar(anterior,v.game);if(op==="correo"||op==="google")toast(data.link?"Cuenta vinculada":"¡Bienvenido a Caída!");if(data.item)tienda(catalogo.find(x=>x[1]===data.item)[0])}
+ if(key!==stamp||op!=='state'){stamp=key;if(op!=='state'||v.game?.win!=null||v.game?.names&&!me.game?.names)modal.close();let anterior=me.game;me=v;if(v.game?.pendiente&&!anterior?.pendiente)calmaHasta=Date.now()+950;await presentar(anterior,v.game);if(op==="correo"||op==="google")toast(data.link?"Cuenta vinculada":"¡Bienvenido a Caída!");if(op==='join')invitacion=null
+ if(invitacion&&['login','correo','google'].includes(op)&&me.name&&!me.guest)mostrarInvitacion()
+ if(data.item)tienda(catalogo.find(x=>x[1]===data.item)[0])}
  else if($('clock'))$('clock').textContent=v.game.left
  }catch(e){toast('Error de conexión. Vuelve a intentarlo.')}finally{busy=false}
 }
@@ -791,16 +870,18 @@ async function send(op,data={}){
 async function arrancar(){
  render()
  const estado=new URLSearchParams(location.search).get('google')
- if(!estado)return send('state')
+ if(!estado){await send('state');return recibirSala()}
  history.replaceState(null,'','/')
  let intento={}
  try{intento=JSON.parse(sessionStorage.getItem('vueltaGoogle')||'{}');sessionStorage.removeItem('vueltaGoogle')}catch{}
+ if(intento?.sala&&Date.now()-intento.hora<300000)invitacion=leerSala(intento.sala)
  if(estado!=='ok'){
   await send('state')
   return box('Acceso con Google',`<p>${estado==='cookies'?'No se pudo confirmar la sesión. Permite las cookies y vuelve a intentarlo en Chrome o Safari.':estado==='cancelado'?'Se canceló el acceso a Google.':'Google no pudo verificar la cuenta. Inténtalo otra vez.'}</p><button class="gold" onclick="auth()">Volver a iniciar sesión</button>`)
  }
  await send('state')
  if(me.name&&!me.guest){
+  if(invitacion)return mostrarInvitacion()
   if(me.game)return toast('Termina la partida antes de vincular Google.')
   if(me.conGoogle)return toast('Ya tienes Google vinculado.')
   box('Vincular Google','<p>Confirma tu contraseña para conservar el perfil de '+me.name+' y todas tus compras.</p><form id="vinculoG"><input required type="password" aria-label="Contraseña actual" placeholder="Contraseña actual" autocomplete="current-password" minlength="8" maxlength="128"><button class="gold">Vincular a mi perfil</button></form>')
