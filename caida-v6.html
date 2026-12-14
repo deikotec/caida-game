@@ -348,6 +348,18 @@ body:has(.salon) #avisoRival strong{font-size:23px}
 .salon .play button:active:not(:disabled){scale:.97}
 .salon .avisoTurno{animation:entradaTurno 180ms ease-out}
 @keyframes entradaTurno{from{opacity:.55;translate:0 3px}to{opacity:1;translate:0 0}}
+/* Evitar que el texto del evento reduzca los controles en móviles. */
+.salon .banda .registroMesa{flex:0 0 auto;min-width:48px}
+.salon .banda .barajaMesa{flex:none}
+@media(min-width:2200px) and (min-height:1350px){
+ body:has(.salon) .felt{display:grid;align-items:center}
+ body .partida:has(#root .salon){max-width:2200px}
+ body .partida:has(.salon) main{max-width:1700px}
+ #root .board.salon{height:min(100dvh,1460px)}
+ body:has(.salon) #lateral:not([hidden]){height:min(calc(100dvh - 40px),1420px)}
+ #root .salon .play button{width:210px}
+ #root .salon .centro:not(:has(>svg:nth-child(5))){--ancho:min(21cqw,56cqh,204px)}
+}
 </style>
 <header><button class="brand" onclick="home()" id="logo"></button><nav id="nav"></nav><div id="account"></div></header>
 <div class="felt"><div class="frame"></div><div id="decor"></div><div class="partida"><main id="root"></main>
