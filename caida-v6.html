@@ -307,7 +307,7 @@ body .partida:has(.salon) main{padding:0;margin:auto;max-width:1370px;min-width:
  .salon .local .retrato{width:23px}
 }
 @media(orientation:landscape) and (max-height:545px){
- #root .board.salon{grid-template-columns:1.2fr 1fr;grid-template-rows:50px 1fr auto auto;gap:4px 8px;min-height:345px;padding-block:2px max(5px,env(safe-area-inset-bottom))}
+ #root .board.salon{grid-template-columns:1.2fr 1fr;grid-template-rows:50px 1fr auto auto;gap:4px 8px;min-height:0;padding-block:2px max(5px,env(safe-area-inset-bottom))}
  .salon .mandos{grid-column:1/3;padding:0}
  #root .salon .campo{grid-area:2/1/5/2}
  .salon .oponentes,.salon .avisoTurno,.salon .zonaPropia{grid-column:2}
@@ -323,7 +323,7 @@ body .partida:has(.salon) main{padding:0;margin:auto;max-width:1370px;min-width:
  .salon .local .persona b,.salon .local .retrato,.salon .notaMesa small,.salon .notaMesa>span,.salon .registroMesa span{display:none}
  .salon .notaMesa .canto{padding:2px 6px;font-size:11px}
  #root .salon .play{width:100%;gap:10px}
- #root .salon .play button{width:min(11vw,15dvh)}
+ #root .salon .play button{width:min(13vw,18dvh)}
 }
 body:has(.salon) #avisoRival:not([hidden]){top:max(env(safe-area-inset-top),6px);max-width:95vw;padding:9px 18px;font-size:13px}
 body:has(.salon) #avisoRival strong{font-size:23px}
@@ -376,12 +376,140 @@ html:not(.coleccionLista) #modal section:has(.especial)>button:last-child{displa
 #modal:has(.catalogoManos){width:min(780px,96vw);max-width:96vw}
 @media(min-width:660px){#modal .catalogoManos{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #modal .muestra.mano:has(.especial) .manoFoto{filter:drop-shadow(2px 3px 4px #00181572)}
+/* El reloj es un elemento propio en todas las mesas: normal, justo (30 s) y urgente (15 s). */
+.relojMesa{display:inline-flex;align-items:center;gap:2px;vertical-align:middle;white-space:nowrap;font-variant-numeric:tabular-nums;border:1px solid transparent;border-radius:20px;padding:2px 8px}
+.relojMesa .simbolo{width:16px;height:16px;margin:0 3px 0 0;flex:none}
+.board:not(.salon) .relojMesa{margin-left:6px;background:#031c20;border-color:#96bcaf55;color:#fff7de;font-size:14px}
+.board .relojMesa.justo{background:#4a3a12;border-color:#ffcf72;color:#ffe1a0}
+.board .relojMesa.urgente{background:#ffe0d8;border-color:#ffe0d8;color:#811d12;animation:pulsoReloj 1s ease-in-out infinite}
+.board:not(.salon) .relojMesa.urgente:before{content:'!';font-weight:900;margin-right:4px}
+@keyframes pulsoReloj{50%{transform:scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.board .relojMesa.urgente{animation:none}}
+/* La carta enviada se marca también en el duelo. */
+.board:not(.salon) .play button[aria-busy=true]{position:relative;outline:3px solid #89f4cf;outline-offset:2px;border-radius:9px;cursor:progress}
+.board:not(.salon) .play button[aria-busy=true]:after{content:"…";position:absolute;inset:auto 25% 35%;font-size:16px;line-height:1.5;color:#092922;background:#89f4cf;border-radius:8px}
+/* El importe en juego se lee dentro del propio botón de modo. */
+.mode>div{flex:1;min-width:0}
+.mode .importe{display:inline-flex;align-items:center;gap:5px;flex:none;margin-left:auto;padding:7px 11px;border-radius:20px;background:#3924091f;font:800 15px/1 'Trebuchet MS',Arial,sans-serif;white-space:nowrap}
+.mode .importe.pago{background:#392409;color:#ffe199}
+.mode+.mode .importe.pago{background:#08382f;color:#a8f4dc}
+.mode .importe .coin{width:17px;height:17px;font-size:9px}
+/* El duelo adopta la píldora de turno del salón y apaga la mano cuando no toca jugar. */
+.board:not(.salon) .status{display:flex;align-items:center;justify-content:center;gap:10px;width:fit-content;max-width:100%;margin-inline:auto;padding:5px 16px;border-radius:28px;background:#031c20;border:1px solid #96bcaf55;color:#fff7de}
+.board.miTurno:not(.salon) .status{background:#89f4cf;border-color:#89f4cf;color:#052f2d;box-shadow:0 3px 14px #61f2be24;animation:entradaTurno 180ms ease-out}
+.board:not(.salon) .play button:disabled{opacity:.7;filter:saturate(.6) drop-shadow(1px 5px 4px #001b1baa)}
+.board.salon .play button:disabled{opacity:.7;filter:saturate(.6)}
+/* Atajos visibles solo con ratón y teclado. */
+.board:not(.salon) kbd{display:none}
+@media(hover:hover) and (pointer:fine) and (min-width:801px){
+ .board:not(.salon) .play button{position:relative}
+ .board:not(.salon) .play kbd{display:inline-grid;place-items:center;position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);border:1px solid #ffe6aa88;color:#ffedc8;background:#062123;border-radius:6px;min-width:23px;height:23px;font:700 13px system-ui}
+}
+/* El aviso flotante respeta la zona segura y sube cuando hay un diálogo abierto, para que el teclado no lo tape. */
+#msg{top:auto;right:auto;margin:0;bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px))}
+#msg.arriba{bottom:auto;top:max(16px,env(safe-area-inset-top))}
+/* Formularios: etiqueta fija, ayuda debajo y error junto al campo. */
+dialog h2:focus{outline:none}
+.campo{display:block;text-align:left;margin-top:10px}
+.campo>span{display:block;font:700 14px/1.3 system-ui;color:#fff5da}
+.campo input{margin:4px 0}
+.campo .ayuda{display:block;font:500 13px/1.35 system-ui;color:#b9d8d1}
+.errorCampo{margin:2px 0 6px;text-align:left;color:#ff9b86;font:700 14px/1.35 system-ui}
+dialog [aria-invalid=true]{outline:2px solid #ff9b86;outline-offset:1px}
+.separa{display:flex;align-items:center;gap:10px;margin:14px 0 2px;color:#b9d8d1;font:600 13px system-ui}
+.separa:before,.separa:after{content:"";flex:1;border-top:1px solid #fff3}
+.cuenta6{margin:12px 0;padding:12px;border:1px solid #89f4cf66;border-radius:14px;background:#04292a}
+.cuenta6 p{margin:0 0 8px;font:500 14px/1.4 system-ui}
+.cuentaAtras{font-variant-numeric:tabular-nums}
+/* Cierre de partida común a las dos mesas. */
+.finPartida{text-align:center}
+.finPartida .rotulo{display:block;font:900 clamp(26px,5vw,40px)/1.1 'Trebuchet MS',system-ui;color:#fff6de}
+.finPartida.gane .rotulo{color:#ffcf72}
+.finPartida .premio{display:block;margin:4px 0;font:800 clamp(18px,3vw,24px)/1.2 system-ui;font-variant-numeric:tabular-nums;color:#ffcf72}
+.finPartida.perdi .premio{color:#ff9b86}
+.finPartida .motivoFin{display:block;margin:0 0 8px;font:500 14px/1.35 system-ui;color:#d0dfd9}
+.finPartida .accionesFin{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.finPartida .accionesFin button{min-height:44px;padding:10px 18px}
+.finPartida .premio.neutro{color:#d0dfd9}
+/* En pantallas bajas el motivo ya se lee en la mesa y el rótulo sustituye a la píldora de estado. */
+@media(max-height:545px){.finPartida .rotulo{font-size:24px}.finPartida .premio{font-size:17px;margin:2px 0 6px}.finPartida .motivoFin{display:none}.finPartida .accionesFin button{padding:8px 14px;font-size:14px}}
+@media(orientation:landscape) and (max-height:545px){.salon:has(.finPartida) .avisoTurno{display:none}}
+@media(orientation:landscape) and (max-height:340px){#root .salon .play button{width:min(13vw,16dvh)}}
+/* Botón con petición en curso. Las cartas tienen su propio estado. */
+button[aria-busy=true]:not([data-carta]){pointer-events:none;opacity:.8}
+button[aria-busy=true]:not([data-carta]):after{content:"";display:inline-block;flex:none;width:.9em;height:.9em;margin-left:.5em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:girarEspera .7s linear infinite}
+/* En los botones grandes del inicio el indicador va en la esquina para no recolocar el texto. */
+.mode[aria-busy=true]{position:relative}
+.mode[aria-busy=true]:after{position:absolute;top:10px;right:12px;margin:0}
+@keyframes girarEspera{to{transform:rotate(360deg)}}
+/* Bordes de componentes por encima de 3:1 sobre su fondo. */
+input,select{border-color:#7fa89a}
+.chip{border-color:#a9cfc1}
+.chip.sel{box-shadow:inset 0 0 0 1px var(--gold)}
+.outline{border-color:#e6c36f}
+/* Objetivos táctiles de 44 px con 8 px de separación. El sonido del duelo crece solo en zona pulsable. */
+.tabs,.cats{gap:8px}
+.tabs .chip,.cats .chip{min-height:44px}
+.player .vozCantos{position:relative}
+.player .vozCantos:after{content:"";position:absolute;inset:-7px -6px}
+.legal6{display:inline-block;min-height:44px;padding:13px 10px}
+/* Perfil: fecha y saldo de cada partida en una línea legible, y avatar que se cambia tocándolo. */
+.meta6{display:block;font:500 13px/1.4 system-ui;color:#b9d8d1}
+.avatar6{display:inline-grid;justify-items:center;gap:2px;padding:0;min-width:48px;min-height:48px;vertical-align:middle}
+.avatar6 .retrato{margin:0}
+.avatar6 span:last-child{font:600 12px/1.2 system-ui;color:#a4dffe;text-decoration:underline}
+/* Tienda: lo que aún no se puede pagar se distingue por borde, texto y cifra que falta. */
+.duo .caro{border:1px dashed #7fa89a;color:#d0dfd9}
+.duo .caro span:last-child{display:block;font:600 12px/1.3 system-ui;color:#ffcf72}
+/* Reglas: lo esencial a la vista y el detalle plegado. */
+.esencial6{margin:0 0 12px;padding:0 0 0 20px}
+.esencial6 li{margin:6px 0}
+.rules details{border-top:1px solid #fff3}
+.rules summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;cursor:pointer;font-weight:bold;color:var(--gold);list-style:none}
+.rules summary::-webkit-details-marker{display:none}
+.rules summary:after{content:"+";font:700 20px system-ui}
+.rules details[open] summary:after{content:"−"}
+.rules details p{margin:0 0 12px}
+@media(prefers-reduced-motion:reduce){.board .status{animation:none}button[aria-busy=true]:not([data-carta]):after{animation:none;border-style:dotted;border-right-color:currentColor}}
+/* Formato de la partida y accesos secundarios del inicio. */
+.choices .mode:only-child{flex:none;width:100%;max-width:430px}
+.extra6{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:0 auto 12px}
+.extra6 button{min-height:44px;padding:10px 14px;color:#ffdb85;font:600 14px/1.2 system-ui;text-decoration:underline;text-underline-offset:3px}
+.extra6 span{padding:0 8px;color:#cfe6de;font:500 13px/1.35 system-ui}
+dialog .importe{display:inline-block;margin-left:8px;font-style:normal}
+/* En móviles estrechos los cuatro formatos caben en una fila; en los bajos, la cabecera cede altura a los modos. */
+@media(max-width:420px){.formas6{flex-wrap:nowrap;gap:6px}.formas6 .chip{padding:9px;font-size:13px;white-space:nowrap}}
+@media(max-width:680px) and (max-height:700px){.hero{height:clamp(176px,30vh,244px)}#inicio6 .kicker:first-child{display:none}#inicio6 .tabs{margin:10px auto}}
+/* Ajustes: filas de 52 px con el estado escrito además del color. */
+.fila6{display:flex;align-items:center;gap:12px;min-height:52px;padding:9px 12px;border:1px solid #7fa89a;border-radius:14px;background:#04292a;color:inherit;text-align:left}
+div.fila6{margin:6px auto}
+.fila6>span{flex:1;min-width:0}
+.fila6 b{display:block;font-size:16px}
+.fila6 small{display:block;font:500 13px/1.35 system-ui;color:#cfe6de;overflow-wrap:anywhere;letter-spacing:0;text-transform:none}
+.fila6 em{flex:none;font:700 14px/1 system-ui;color:var(--gold)}
+.fila6 i{position:relative;flex:none;width:62px;padding:7px 9px 7px 27px;border:1px solid #a9cfc1;border-radius:20px;font:800 13px/1 system-ui;text-align:center}
+.fila6 i:before{content:"";position:absolute;left:6px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:#a9cfc1}
+.fila6[aria-checked=true] i{padding:7px 27px 7px 9px;background:#89f4cf;border-color:#89f4cf;color:#052f2d}
+.fila6[aria-checked=true] i:before{left:auto;right:6px;background:#052f2d}
+.fila6:disabled{opacity:.65}
+.nota6{margin:6px 0 2px;font:500 13px/1.4 system-ui;color:#cfe6de}
+.riesgo6{border:1px solid #ff9b86;color:#ff9b86}
+.riesgo6:disabled{opacity:.55}
+.aviso6{margin:8px 0;padding:10px 12px;border:1px solid #ff9b86;border-radius:12px;font:500 14px/1.45 system-ui;text-align:left}
+.aviso6 b{color:#ff9b86}
+.aviso6 ul{margin:6px 0 0;padding-left:18px}
+/* «Reducir animaciones» aplica en la página lo mismo que el sistema pide con prefers-reduced-motion. */
+.calma *{transition:none!important}
+.calma #avisoRival:not([hidden]),.calma .golpeCaida,.calma .golpeCaida div,.calma .board .relojMesa.urgente,.calma .board .status{animation:none}
+.calma .golpeCaida i{display:none}
+.calma .salon *{animation:none!important}
+.calma button[aria-busy=true]:not([data-carta]):after{animation:none;border-style:dotted;border-right-color:currentColor}
 </style>
 <header><button class="brand" onclick="home()" id="logo"></button><nav id="nav"></nav><div id="account"></div></header>
 <div class="felt"><div class="frame"></div><div id="decor"></div><div class="partida"><main id="root"></main>
 <aside id="lateral" hidden><div class="cabHist"><strong>Historial</strong><button onclick="historyBox()">Ampliar ↗</button></div><div class="leyenda" id="leyenda"></div><div id="cronica" tabindex="0" aria-label="Jugadas de la partida"></div></aside></div></div>
 <div id="avisoRival" role="status" aria-live="polite" aria-atomic="true" hidden></div><dialog id="bitacora" aria-label="Historial de la partida"><div class="cabHist"><strong>Historial</strong><button onclick="$('bitacora').close()" aria-label="Volver a la mesa">Cerrar ×</button></div><div class="leyenda" id="tituloPartida"></div><div class="opcionesHist"><button id="filtro" onclick="soloPuntos=!soloPuntos;actualizarHistorial(true)"></button><button id="orden" onclick="ascendente=!ascendente;actualizarHistorial(true)"></button></div><div id="eventos" tabindex="0"></div></dialog>
-<dialog id="modal"></dialog><div id="msg" popover="manual"></div><script>// Una sola lista de precios para la tienda y para el servidor.
+<dialog id="modal"></dialog><div id="msg" popover="manual" role="status" aria-live="polite"></div><script>// Una sola lista de precios para la tienda y para el servidor.
 const catalogo=[
  ['avatar','sol','Sol de oro',0,'☀️'],['avatar','jaguar','Jaguar',200,'🐆'],['avatar','guaca','Guacamaya',250,'🦜'],['avatar','corona','La reina',300,'👑'],['avatar','tiburon','Tiburón',300,'🦈'],['avatar','volcan','Volcán',400,'🌋'],
  ['mano','clasico','Clásico · Hombre',0,'#13685e'],['mano','coral','Coral · Mujer',0,'#b74650'],['mano','noche','Zafiro · Mujer',350,'#344eaf'],['mano','oro','Reloj de oro · Hombre',400,'#403041'],
@@ -428,12 +556,18 @@ function baseCarta(c){
  return svg('<rect x="1" y="1" width="118" height="182" rx="9" fill="#fff3d4" stroke="#cead74" stroke-width="2"/><rect x="6" y="6" width="108" height="172" rx="5" stroke="#956c3c" fill="none"/><path stroke="#fff3d4" stroke-width="4" d="M6 9V46M114 138V175"/>'+corner+'<g transform="rotate(180 60 92)">'+corner+'</g><g stroke="#45291b" stroke-width="2" stroke-linejoin="round">'+(n>7?figure:points.map(([x,y])=>'<g transform="translate('+x+' '+y+') scale('+(n===1?1.18:n===2?.8:n===3?.62:n===7?.42:.49)+')">'+f+'</g>').join(''))+'</g>','0 0 120 184')
 }
 $('logo').innerHTML=svg('<g fill="#ffcf66" stroke="#062328"><rect x="3" y="3" width="13" height="18" rx="2" transform="rotate(-16 10 12)"/><rect x="8" y="3" width="13" height="18" rx="2" transform="rotate(12 14 12)"/><path fill="#073337" d="M14 7l4 5-4 5-4-5z"/></g>')+'Caída'
-$('nav').innerHTML=['Jugar','Cómo jugar','Estadísticas'].map((x,i)=>'<button aria-label="'+x+'" onclick="'+['home','rules','stats'][i]+'()" class="'+(i?'':'active')+'">'+icon([2,0,1][i])+x+'</button>').join('')
+$('nav').innerHTML=['Jugar','Cómo jugar','Mi perfil'].map((x,i)=>'<button aria-label="'+x+'" onclick="'+['home','rules','stats'][i]+'()" class="'+(i?'':'active')+'">'+icon([2,0,1][i])+x+'</button>').join('')
 // Hojas de palma dibujadas a partir de un eje curvo.
 $('decor').innerHTML=rep(2,j=>'<div class="palm '+(j?'right':'')+'">'+svg(rep(4,k=>'<g fill="#011f24" transform="translate(35 355) rotate('+(k*29-22)+')"><path d="M0 0Q-20-210 62-330Q-10-198 7 0Z"/>'+rep(16,i=>'<g transform="translate('+(i*i*.19)+' '+(-40-i*17)+') rotate('+i*1.6+')"><path d="M0 0q28-58 94-60Q52-50 0 12M0 0q-20-60-75-73Q-41-55 0 12"/></g>')+'</g>'),'0 0 390 360')+'</div>')
 // Los avisos se crean exclusivamente al jugar la primera carta del rival.
 let vozCantos=true,finAviso
 try{vozCantos=localStorage.getItem('voz-caida')!=='no'}catch{}
+// Preferencias del dispositivo. Sin almacenamiento disponible valen los valores por defecto.
+const leer=k=>{try{return localStorage.getItem(k)}catch{return null}}
+const guardar=(k,v)=>{try{localStorage.setItem(k,v)}catch{}}
+let vibra=leer('vibra-caida')!=='no',calma=leer('calma-caida')==='si',recordar=leer('recordar-caida')!=='no'
+const sinMovimiento=()=>calma||matchMedia('(prefers-reduced-motion: reduce)').matches
+document.documentElement.classList.toggle('calma',calma)
 function botonVoz(){
  return '<button class="vozCantos" aria-label="Sonido de la mesa y voces" aria-pressed="'+vozCantos+'" onclick="cambiarVoz(this)">'+(vozCantos?'🔊':'🔇')+'</button>'
 }
@@ -733,7 +867,7 @@ async function probarMano(b){
  if(b.querySelector('.especial')&&!await prepararColeccion())return toast('No se pudo cargar la mano. Toca para reintentar.')
  const mano=b.querySelector('.manoFoto')
  if(!mano.animate||mano.getAnimations().length)return
- const reducir=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const reducir=sinMovimiento()
  mano.animate(reducir?[{opacity:1},{opacity:1}]:[
   {transform:'translateY(25px) rotate(6deg)'},
   {transform:'translateY(35px) rotate(0deg)',offset:.3},
@@ -830,7 +964,8 @@ async function jugadaVista(g,m){
 // Cada actualización ocupa una sola secuencia; el bot espera a que acabe.
 function presentar(antes,g){
  if(g?.mov?.canto&&antes?.names&&antes.code===g.code&&antes.seq+1===g.seq&&g.mov.i!==g.i&&root.querySelector)anunciarRival(g,g.mov)
- if(!g?.names||!root.querySelector||!Element.prototype.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){render();if(root.querySelector&&g?.mov?.caida&&antes?.names&&antes.code===g.code&&antes.seq+1===g.seq)celebrarCaida(g.mov);return}
+ // En una pestaña oculta las animaciones no avanzan: se pinta directamente para poder avisar del turno.
+ if(!g?.names||!root.querySelector||!Element.prototype.animate||document.hidden||sinMovimiento()){render();if(root.querySelector&&g?.mov?.caida&&antes?.names&&antes.code===g.code&&antes.seq+1===g.seq)celebrarCaida(g.mov);return}
  const misma=antes?.names&&antes.code===g.code
  const m=misma&&g.seq===antes.seq+1?g.mov:null
  const inicio=!misma||antes.num!==g.num||antes.pendiente
@@ -888,13 +1023,63 @@ async function stats(){
  const perfil=await consultar('perfil')
  if(!perfil)return
  const {modos,lista}=perfil
- box(avatar(me.look)+' '+me.name,`<b class="yellow">${coin} ${me.coins} disponibles</b>
+ box((me.game?avatar(me.look):'<button class="avatar6" onclick="tienda()" aria-label="Cambiar avatar">'+avatar(me.look)+'<span>Cambiar</span></button>')+' '+me.name,`<b class="yellow">${coin} ${me.coins} disponibles</b>
  <div class="duo">${modos.map((m,i)=>`<section><b>${i?'Contra la IA':'Multijugador'}</b><p>${m.ganadas} V · ${m.total-m.ganadas} D</p><strong>${m.total?Math.round(m.ganadas*100/m.total)+'%':'—'}</strong><p>Racha actual · ${m.actual}<br>Mejor racha · ${m.record}</p></section>`).join('')}</div>
+ ${me.guest&&!me.game?'<div class="cuenta6"><p>Con una cuenta puedes apostar monedas, jugar en línea y entrar desde cualquier dispositivo. Empiezas con un perfil nuevo y 1.000 monedas.</p><button class="mint" onclick="auth(true)">Crear cuenta gratis</button></div>':''}
  ${!me.game?'<button class="gold" onclick="tienda()">Tienda y colección</button>':''}
- ${!me.guest&&!me.game?`<p>${me.conCorreo?'✓ Correo verificado':''} ${me.conGoogle?'✓ Google':''}</p>${!me.conCorreo||(clienteGoogle&&!me.conGoogle)?'<button class="outline" onclick="auth(false,true)">Vincular '+(!me.conCorreo?'correo':'Google')+'</button>':''}`:''}
+ <button class="outline" onclick="ajustes()">Ajustes y cuenta</button>
  <h3>Historial · ${lista.length}</h3>
- <div class="lista6">${lista.map(x=>`<button onclick="detalle('${x.code}')"><b class="${x.win?'yellow':''}">${x.win?'Victoria':'Derrota'} · ${x.score.join(' – ')}</b> · ${x.rival}<br><small>${new Date(x.fecha).toLocaleString('es')} · ${x.neto>0?'+':''}${x.neto} monedas ›</small></button>`).join('')||'<p>Tu primera partida aparecerá aquí.</p>'}</div>
- ${!me.game?`<button onclick="send('logout')">Cerrar sesión</button>`:''}`)
+ <div class="lista6">${lista.map(x=>`<button onclick="detalle('${x.code}')"><b class="${x.win?'yellow':''}">${x.win?'Victoria':'Derrota'} · ${x.score.join(' – ')}</b> · ${x.rival}<span class="meta6">${new Date(x.fecha).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${x.neto>0?'+':''}${x.neto} monedas ›</span></button>`).join('')||'<p>Tu primera partida aparecerá aquí.</p>'}</div>
+ `)
+}
+// El perfil de invitado no tiene clave: al salir ya no se puede recuperar.
+function salirInvitado(){
+ box('¿Cerrar sesión?','<p>Este perfil no tiene contraseña. Si cierras sesión no podrás volver a entrar y perderás sus partidas y estadísticas.</p><button class="gold" onclick="modal.close()">Seguir jugando</button><button class="outline" onclick="auth(true)">Crear una cuenta nueva</button><button style="color:#ff9b86" onclick="send(\'logout\')">Salir y perder el perfil</button>')
+}
+// Ajustes: las preferencias viven en el dispositivo y la cuenta se gestiona en el servidor.
+const interruptor=(id,titulo,nota,activo,fijo)=>'<button class="fila6" role="switch" aria-checked="'+activo+'"'+(fijo?' disabled':'')+' onclick="cambiarAjuste(\''+id+'\',this)"><span><b>'+titulo+'</b><small>'+nota+'</small></span><i aria-hidden="true">'+(activo?'Sí':'No')+'</i></button>'
+const filaCuenta=(titulo,nota,accion,rotulo)=>accion?'<button class="fila6" onclick="'+accion+'"><span><b>'+titulo+'</b><small>'+nota+'</small></span><em>'+rotulo+' ›</em></button>':'<div class="fila6"><span><b>'+titulo+'</b><small>'+nota+'</small></span></div>'
+function ajustes(){
+ const sistema=matchMedia('(prefers-reduced-motion: reduce)').matches
+ let cuenta
+ if(!me.name)cuenta='<p>Inicia sesión para gestionar tu cuenta.</p><button class="mint" onclick="auth()">Iniciar sesión</button><button class="outline" onclick="auth(true)">Crear cuenta</button>'
+ else if(me.game)cuenta='<p>Termina o abandona la mesa para gestionar tu cuenta.</p>'
+ else if(me.guest)cuenta='<div class="cuenta6"><p>Juegas como invitado ('+me.name+'). Con una cuenta puedes apostar monedas, jugar en línea y entrar desde cualquier dispositivo. Empiezas con un perfil nuevo y 1.000 monedas.</p><button class="mint" onclick="auth(true)">Crear cuenta gratis</button></div><button onclick="salirInvitado()">Cerrar sesión</button>'
+ else cuenta=filaCuenta('Avatar','Tu imagen en la mesa',"tienda('avatar')",'Cambiar')
+  +filaCuenta('Apodo',me.name,'cambiarApodo()','Cambiar')
+  +filaCuenta('Correo',me.conCorreo?'✓ Verificado':'Sin vincular. Sirve para recuperar la contraseña',me.conCorreo?'':'auth(false,true)','Vincular')
+  +(clienteGoogle||me.conGoogle?filaCuenta('Google',me.conGoogle?'✓ Vinculado':'Sin vincular. Entra con un toque',me.conGoogle?'':'auth(false,true)','Vincular'):'')
+  +filaCuenta('Contraseña',me.conCorreo?'Te enviamos un código a tu correo':'Vincula un correo para poder cambiarla',me.conCorreo?'recuperar()':'','Cambiar')
+  +'<button class="outline" onclick="send(\'logout\')">Cerrar sesión</button><h3>Zona de riesgo</h3><button class="riesgo6" onclick="borrarCuenta()">⚠ Borrar cuenta</button>'
+ box('Ajustes y cuenta',`<h3>Preferencias</h3>
+ ${interruptor('voz','Sonido y voces','Cantos, aviso de turno y reloj',vozCantos)}
+ ${navigator.vibrate?interruptor('vibra','Vibración','Al empezar tu turno y con el reloj bajo',vibra):''}
+ ${interruptor('calma','Reducir animaciones',sistema?'Activado por los ajustes de tu sistema':'Las cartas se colocan sin vuelo',calma||sistema,sistema)}
+ ${interruptor('recordar','Recordar formato y apuesta','Empiezas con lo último que elegiste',recordar)}
+ <p class="nota6">Las preferencias se guardan solo en este dispositivo.</p>
+ <h3>Cuenta</h3>${cuenta}
+ <a class="legal6" href="/privacidad" style="color:#b4d7ce;font-size:12px">Privacidad</a>`)
+}
+// Solo se repinta el interruptor pulsado para conservar el foco y el desplazamiento.
+function cambiarAjuste(id,b){
+ let v
+ if(id==='voz'){v=vozCantos=!vozCantos;if(!v)silencio();document.querySelectorAll('.mandos [aria-pressed],.vozCantos').forEach(x=>x.outerHTML=x.closest('.mandos')?sonidoMesa():botonVoz())}
+ if(id==='vibra'){v=vibra=!vibra;if(v)vibrar(60)}
+ if(id==='calma'){v=calma=!calma;document.documentElement.classList.toggle('calma',v)}
+ if(id==='recordar'){v=recordar=!recordar;if(v)recordarInicio();else try{localStorage.removeItem('inicio-caida')}catch{}}
+ guardar(id+'-caida',v?'si':'no')
+ b.setAttribute('aria-checked',v);b.querySelector('i').textContent=v?'Sí':'No'
+}
+function cambiarApodo(){
+ box('Cambiar apodo','<form id="apodo6">'+campoForm('Apodo nuevo','<input id="apodo" required minlength="3" maxlength="16" pattern="[a-zA-Z0-9_]{3,16}" autocomplete="nickname" autocapitalize="none" spellcheck="false">','De 3 a 16 letras, números o guiones bajos. Las partidas ya jugadas conservan el apodo anterior.')+'<button class="gold">Guardar apodo</button></form><button onclick="ajustes()">Volver</button>')
+ $('apodo').value=me.name
+ $('apodo6').onsubmit=e=>{e.preventDefault();const n=$('apodo').value.trim();n===me.name?ajustes():send('apodo',{name:n})}
+}
+// Borrar la cuenta no se puede deshacer: se confirma escribiendo el apodo y, si la cuenta tiene contraseña, con ella.
+function borrarCuenta(){
+ box('Borrar cuenta','<div class="aviso6"><b>⚠ No se puede deshacer.</b><ul><li>Pierdes tus '+me.coins+' monedas, tus compras y tus estadísticas.</li><li>Se eliminan tu correo, tu vínculo con Google y tu contraseña.</li><li>Tu apodo queda libre y seguirá visible en las partidas que ya jugaste con otras personas.</li></ul></div><form id="baja6">'+campoForm('Escribe tu apodo para confirmar','<input id="bajaApodo" required autocomplete="off" autocapitalize="none" spellcheck="false">','Tal como aparece: '+me.name)+(me.clave?campoForm('Contraseña','<input id="bajaClave" type="password" required minlength="8" maxlength="128" autocomplete="current-password">'):'')+'<button id="bajaOk" class="riesgo6" disabled>Borrar mi cuenta para siempre</button></form><button class="gold" onclick="ajustes()">Conservar mi cuenta</button>')
+ $('bajaApodo').oninput=e=>$('bajaOk').disabled=e.target.value!==me.name
+ $('baja6').onsubmit=e=>{e.preventDefault();send('baja',{confirma:$('bajaApodo').value,pass:$('bajaClave')?.value})}
 }
 async function detalle(code){
  const g=await consultar('detalle',code)
@@ -932,6 +1117,19 @@ async function sonar(id,vol=.8,duracion=0,preview=false){
  }catch{}
 }
 function gritar(p,preview=true){sonar(p[1],.94,0,preview)}
+// Tonos breves sintetizados para el reloj y el cambio de turno. Respetan el silencio de la mesa.
+function tono(notas,vol=.1){
+ if(!vozCantos||contexto?.state!=='running')return
+ try{
+  notas.forEach((f,k)=>{
+   const o=contexto.createOscillator(),g=contexto.createGain(),t=contexto.currentTime+k*.14
+   o.frequency.value=f
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.17)
+   o.connect(g);g.connect(contexto.destination);o.start(t);o.stop(t+.19)
+  })
+ }catch{}
+}
+function vibrar(patron){if(vibra)try{navigator.vibrate?.(patron)}catch{}}
 const secciones={avatar:'Avatar',mano:'Mano',voz:'Voz',cartas:'Cartas'}
 // Galería opcional para probar cada gesto sin entrar en una cuenta.
 function galeriaManos(){
@@ -939,7 +1137,9 @@ function galeriaManos(){
  box('Manos de Caída',`<p>Toca una mano para ver el agarre.</p><div class="duo catalogoManos">${manos.map(p=>`<section><button class="muestra mano" aria-label="Probar ${p[2]}" onclick="probarMano(this)">${dibujarMano(true,{mano:p[1]})}</button><b>${p[2]}</b></section>`).join('')}</div><button class="mint" onclick="location.assign('/')">Ir al juego</button>`)
  modal.addEventListener('close',()=>location.assign('/'),{once:true})
 }
-function tienda(t='avatar'){
+// Al volver de equipar o comprar se conserva la posición de la lista.
+let posTienda=0
+function tienda(t='avatar',volver=false){
  const items=catalogo.filter(x=>x[0]===t)
  box('Tienda y colección',`<b class="yellow">${coin} ${me.coins??0}</b> · +15 por victoria
  <div class="cats">${Object.keys(secciones).map(k=>`<button class="chip ${k===t?'sel':''}" onclick="tienda('${k}')">${secciones[k]}</button>`).join('')}</div>
@@ -947,23 +1147,32 @@ function tienda(t='avatar'){
  const [,id,n,c]=p,look={[t]:id},mio=!c||me.owned?.includes(id),activo=pieza(t,me.look)[1]===id&&me.name&&!me.guest
  const vista=t==='avatar'?avatar(look):t==='mano'?dibujarMano(true,look):t==='voz'?`<button class="escucha" onclick="gritar(catalogo[${catalogo.indexOf(p)}])">▶ ${p[4]}</button>`:carta(-1,look)+carta(0,look)
  const foto=t==='mano'?`<button class="muestra mano" onclick="probarMano(this)" aria-label="Probar ${n}">${vista}</button>`:`<div class="muestra ${t}">${vista}</div>`
- return `<section>${foto}<b>${n}</b><button class="${activo?'':'outline'}" ${activo?'disabled':''} onclick="elegir('${id}')">${activo?'Equipado':mio?'Equipar':coin+' '+c}</button></section>`
+ const falta=!mio&&me.name&&!me.guest?c-me.coins:0
+ return `<section>${foto}<b>${n}</b><button class="${activo?'':falta>0?'caro':'outline'}" ${activo?'disabled':''} ${falta>0?'aria-disabled="true"':''} onclick="elegir('${id}')">${activo?'Equipado':mio?'Equipar':coin+' '+c+(falta>0?'<span>Te faltan '+falta+'</span>':'')}</button></section>`
  }).join('')}</div><small>${t==='mano'?'Toca una mano para probar el gesto.':'Artículos permanentes · Monedas virtuales'}<br>Audio generado con ElevenLabs</small>`)
- modal.scrollTop=0
+ modal.scrollTop=volver?posTienda:0
 }
 function elegir(id){
  if(!me.name||me.guest)return auth(true)
+ posTienda=modal.scrollTop
  const [t,,n,c]=catalogo.find(x=>x[1]===id)
  if(!c||me.owned.includes(id))return send('equipar',{item:id})
  if(c>me.coins)return toast('Te faltan '+(c-me.coins)+' monedas.')
- box(n,`<p>Te quedarán ${coin} ${me.coins-c} monedas.</p><button class="gold" onclick="send('comprar',{item:'${id}'})">Comprar y equipar · ${c}</button><button onclick="tienda('${t}')">Volver</button>`)
+ box(n,`<p>Te quedarán ${coin} ${me.coins-c} monedas.</p><button class="gold" onclick="send('comprar',{item:'${id}'})">Comprar y equipar · ${c}</button><button onclick="tienda('${t}',true)">Volver</button>`)
 }
 // La interfaz consume únicamente la vista privada del jugador.
 let me={},bet=0,busy=false,stamp='',timer
+// El formato y la apuesta elegidos se recuerdan en el dispositivo mientras la preferencia esté activa.
+let formato='duelo'
+try{const r=recordar&&JSON.parse(leer('inicio-caida')||'null');if(r){if(['duelo','dos','tres','cuatro'].includes(r.f))formato=r.f;if([0,50,100,250].includes(r.b))bet=r.b}}catch{}
+const recordarInicio=()=>{if(recordar)guardar('inicio-caida',JSON.stringify({f:formato,b:bet}))}
 const coin='<span class="coin">★</span>',modal=$('modal'),root=$('root')
-function toast(t){let x=$('msg');x.textContent=t;x.showPopover();clearTimeout(timer);timer=setTimeout(()=>x.hidePopover(),3500)}
-function box(t,b){modal.innerHTML='<button class="x" aria-label="Cerrar" onclick="modal.close()">×</button><h2>'+t+'</h2>'+b;modal.showModal()}
-function rules(){box('Cómo jugar','<div class="rules"><p><b>Gana con 24 puntos.</b> De dos a cuatro jugadores, cuatro cartas en mesa y tres por mano. Los palos no influyen. El sorteo decide quién echa la primera mesa. Elige 1, 2, 3, 4 o 4, 3, 2, 1. Cada coincidencia suma su valor. Sin aciertos, el siguiente gana un punto y abre el juego. Abre quien sigue al repartidor. En parejas se alternan los equipos y se comparten puntos y capturas. En el modo contra dos IA eres compañero de tu invitado.</p><p><b>Toca una carta.</b> Si coincide con otra de la mesa recoges ambas y arrastras los valores consecutivos superiores. Después del 7 van 10, 11 y 12. Si no coincide se queda en la mesa.</p><p><b>¡Caída!</b> Iguala la última carta suelta del rival, marcada en amarillo. Del 1 al 7 ganas 1 punto. El 10, 11 y 12 dan 2, 3 y 4. Vaciar la mesa con cartas en el mazo suma 4 más.</p><p><b>Canto automático.</b> Se comparan todas las manos del reparto. Ronda (par) vale como una caída. Patrulla (tres seguidas) da 6, vigía (par y número vecino) 7 y registro (1, 11, 12) 8. Solo cobra el canto más alto, al lanzar su dueño la primera carta. En Patrulla gana la secuencia más alta y en Ronda el par más alto. En Vigía se compara el par y después la carta vecina. En empate exacto gana quien juega primero. Trivilín (tres iguales) gana de inmediato.</p><p><b>Conteo.</b> La última captura se lleva el resto. Cada carta sobre la cuota da un punto. En duelo y parejas son 20 por lado. Con tres jugadores son 13, 14 y 13 en orden de salida, con cuatro individuales son 10 por persona. Hay 6, 4 o 3 repartos según jueguen 2, 3 o 4. En salas de 3 y 4 la caída no cruza repartos. Si varios llegan a 24 en el conteo, gana el mayor marcador y en empate quien salga antes. La echada pasa al siguiente.</p><p><b>Apuestas virtuales.</b> Cada jugador reserva su apuesta y quien gana cobra el bote. En parejas se divide por igual. Si alguien abandona, pierde su equipo. En individual gana el rival con más puntos y en empate decide el orden de salida. Abandonar o agotar 120 segundos en línea implica perder. Sin dinero real ni canjes.</p><a href="https://www.cartasvenezolanas.com/reglas" target="_blank" rel="noopener">Referencia de la variante caraqueña ↗</a></div>')}
+// Se vuelve a abrir para quedar por encima de un diálogo recién mostrado. El texto se escribe ya visible para que se anuncie.
+function toast(t){let x=$('msg');x.classList.toggle('arriba',!!document.querySelector('dialog[open]'));if(x.matches(':popover-open'))x.hidePopover();x.showPopover();x.textContent=t;clearTimeout(timer);timer=setTimeout(()=>x.hidePopover(),3500)}
+// El foco va al primer campo con ratón y al título en táctil, para no abrir el teclado encima del diálogo.
+function box(t,b){modal.innerHTML='<button class="x" aria-label="Cerrar" onclick="modal.close()">×</button><h2 tabindex="-1">'+t+'</h2>'+b;modal.showModal();(matchMedia('(pointer:fine)').matches&&modal.querySelector('input')||modal.querySelector('h2')).focus({preventScroll:true})}
+// Lo esencial queda a la vista; cada apartado se despliega bajo demanda.
+function rules(){box('Cómo jugar','<div class="rules"><ul class="esencial6"><li>Gana quien llega a <b>24 puntos</b>.</li><li>En tu turno tocas una carta: si coincide con otra de la mesa, recoges.</li><li>Si igualas la última carta suelta del rival, es <b>¡Caída!</b> y puntúas.</li></ul>'+(me.game||practica?'':'<button class="mint" onclick="location.assign(\'/?practica=parejas\')">Practicar una mano sin monedas</button>')+'<details><summary>Objetivo y reparto</summary><p><b>Gana con 24 puntos.</b> De dos a cuatro jugadores, cuatro cartas en mesa y tres por mano. Los palos no influyen. El sorteo decide quién echa la primera mesa. Elige 1, 2, 3, 4 o 4, 3, 2, 1. Cada coincidencia suma su valor. Sin aciertos, el siguiente gana un punto y abre el juego. Abre quien sigue al repartidor. En parejas se alternan los equipos y se comparten puntos y capturas. En el modo contra dos IA eres compañero de tu invitado.</p></details><details><summary>Tu turno</summary><p><b>Toca una carta.</b> Si coincide con otra de la mesa recoges ambas y arrastras los valores consecutivos superiores. Después del 7 van 10, 11 y 12. Si no coincide se queda en la mesa.</p></details><details><summary>¡Caída!</summary><p><b>¡Caída!</b> Iguala la última carta suelta del rival, marcada en amarillo. Del 1 al 7 ganas 1 punto. El 10, 11 y 12 dan 2, 3 y 4. Vaciar la mesa con cartas en el mazo suma 4 más.</p></details><details><summary>Cantos</summary><p><b>Canto automático.</b> Se comparan todas las manos del reparto. Ronda (par) vale como una caída. Patrulla (tres seguidas) da 6, vigía (par y número vecino) 7 y registro (1, 11, 12) 8. Solo cobra el canto más alto, al lanzar su dueño la primera carta. En Patrulla gana la secuencia más alta y en Ronda el par más alto. En Vigía se compara el par y después la carta vecina. En empate exacto gana quien juega primero. Trivilín (tres iguales) gana de inmediato.</p></details><details><summary>Conteo final</summary><p><b>Conteo.</b> La última captura se lleva el resto. Cada carta sobre la cuota da un punto. En duelo y parejas son 20 por lado. Con tres jugadores son 13, 14 y 13 en orden de salida, con cuatro individuales son 10 por persona. Hay 6, 4 o 3 repartos según jueguen 2, 3 o 4. En salas de 3 y 4 la caída no cruza repartos. Si varios llegan a 24 en el conteo, gana el mayor marcador y en empate quien salga antes. La echada pasa al siguiente.</p></details><details><summary>Apuestas y abandono</summary><p><b>Apuestas virtuales.</b> Cada jugador reserva su apuesta y quien gana cobra el bote. En parejas se divide por igual. Si alguien abandona, pierde su equipo. En individual gana el rival con más puntos y en empate decide el orden de salida. Abandonar o agotar 120 segundos en línea implica perder. Sin dinero real ni canjes.</p></details><a class="legal6" href="https://www.cartasvenezolanas.com/reglas" target="_blank" rel="noopener">Referencia de la variante caraqueña ↗</a></div>')}
 // El jugador puede seguir entrando con su apodo de la versión anterior.
 const clienteGoogle='__CLIENTE_GOOGLE__'
 // Una sola carga de Google para todos los formularios.
@@ -988,45 +1197,161 @@ function botonGoogle(link=false){
  cargandoG=true
  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=montar;s.onerror=()=>{cargandoG=false;toast('Google no está disponible. Usa tu correo.')};document.head.append(s)
 }
-function auth(reg=false,link=false){
+// Explica por qué se pide la cuenta cuando el acceso llega desde un modo de juego.
+let motivoAcceso=''
+modal.addEventListener('close',()=>{motivoAcceso=''})
+// Campo con etiqueta visible y ayuda fija: un marcador de posición desaparece justo al empezar a escribir.
+const campoForm=(etiqueta,control,ayuda='')=>'<label class="campo"><span>'+etiqueta+'</span>'+control+(ayuda?'<span class="ayuda">'+ayuda+'</span>':'')+'</label>'
+const campoPin=id=>'<input id="'+id+'" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required style="text-align:center;letter-spacing:7px">'
+// Los errores de un formulario se muestran junto al campo que los causó. Sin campo reconocible, van al aviso flotante.
+function avisoCampo(t,donde){
+ const pistas=[[/apodo/i,'#apodo,#bajaApodo'],[/sala/i,'#join input'],[/c[oó]digo/i,'#pin6,#pinClave,#join input'],[/contraseñ|clave/i,'#claveG,#claveNueva,#bajaClave'],[/correo|usuario/i,'#usuario6,#correoClave']]
+ const el=modal.open&&(donde?modal.querySelector(donde):pistas.map(([r,s])=>r.test(t)&&modal.querySelector(s)).find(Boolean))
+ if(!el)return toast(t)
+ modal.querySelectorAll('.errorCampo').forEach(x=>x.remove())
+ modal.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'))
+ const p=document.createElement('p')
+ p.className='errorCampo';p.setAttribute('role','alert');p.textContent='⚠ '+t
+ el.setAttribute('aria-invalid','true');(el.closest('.campo')||el).after(p)
+ el.addEventListener('input',()=>{p.remove();el.removeAttribute('aria-invalid')},{once:true})
+ el.focus()
+}
+// Pide un código al puente. Devuelve {reto} o {error}; nunca lanza.
+async function pedirCodigo(datos){
+ try{return await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'codigo',...datos})})).json()}
+ catch{return {error:'Error de conexión. Intenta de nuevo.'}}
+}
+// El puente admite un código por minuto: el botón cuenta atrás en lugar de fallar al pulsarlo.
+function reenvio(boton,pedir,donde){
+ let resta=60
+ const pintar=()=>{boton.disabled=resta>0;boton.textContent=resta>0?'Reenviar código en '+resta+' s':'Reenviar código'}
+ const reloj=setInterval(()=>{if(!boton.isConnected)return clearInterval(reloj);if(resta>0){resta--;pintar()}},1000)
+ boton.classList.add('cuentaAtras');pintar()
+ boton.onclick=async()=>{
+  boton.disabled=true;boton.textContent='Enviando…'
+  const v=await pedir()
+  if(!boton.isConnected)return
+  if(v.reto){resta=60;toast('Código nuevo enviado.')}else avisoCampo(v.error||'No se pudo enviar el código.',donde)
+  pintar()
+ }
+}
+function auth(reg=false,link=false,previos={}){
  if(me.game&&me.game.win==null)return toast('Termina la partida primero.')
- const alta=reg||link
+ const alta=reg||link,conCorreo=!link||!me.conCorreo
+ // En el alta el apodo va antes que Google: ese botón también lo recoge y, sin él, el servidor asigna uno al azar.
+ const google=clienteGoogle&&(!link||!me.conGoogle)?'<div id="googleBtn" style="display:flex;justify-content:center;margin:14px auto '+(conCorreo?0:'12px')+'"></div>'+(conCorreo?'<div class="separa">'+(alta?'o con tu correo':'o con tu apodo o correo')+'</div>':''):''
  box(link?'Vincular cuenta':reg?'Crear cuenta':'Iniciar sesión',`
- <p>${link?'Conserva tus partidas, monedas y colección.':reg?'Elige tu apodo y recibe 1.000 monedas.':'Entra con tu apodo o correo vinculado.'}</p>
+ ${motivoAcceso&&!link?'<p><b class="yellow">'+motivoAcceso+'</b></p>':''}<p>${link?'Conserva tus partidas, monedas y colección.':reg?'Elige tu apodo y recibe 1.000 monedas.':'Entra con tu apodo o correo vinculado.'}</p>
+ ${reg&&!link||!conCorreo?'':google}
  <form id="form">
- ${reg&&!link?'<input id="apodo" aria-label="Apodo" placeholder="Apodo · 3 a 16 caracteres" pattern="[a-zA-Z0-9_]{3,16}" required maxlength="16" autocomplete="nickname">':''}
- ${!link||!me.conCorreo?`<input id="usuario6" aria-label="${alta?'Correo electrónico':'Usuario o correo'}" placeholder="${alta?'Correo electrónico':'Usuario o correo'}" type="${alta?'email':'text'}" required maxlength="254" autocomplete="${alta?'email':'username'}">`:''}
- <input id="claveG" type="password" aria-label="Contraseña" placeholder="${link&&me.clave?'Contraseña actual':'Contraseña · mínimo 8 caracteres'}" autocomplete="${reg&&!link||link&&!me.clave?'new':'current'}-password" required minlength="8" maxlength="128">
+ ${reg&&!link?campoForm('Apodo','<input id="apodo" pattern="[a-zA-Z0-9_]{3,16}" title="De 3 a 16 letras, números o guiones bajos" required maxlength="16" autocomplete="nickname">','De 3 a 16 letras, números o guion bajo. Así te verán en la mesa.')+google:''}
+ ${conCorreo?campoForm(alta?'Correo electrónico':'Apodo o correo',`<input id="usuario6" type="${alta?'email':'text'}" required maxlength="254" autocomplete="${alta?'email':'username'}">`,alta?'Te enviaremos un código de seis cifras.':''):''}
+ ${campoForm(link&&me.clave?'Contraseña actual':'Contraseña',`<input id="claveG" type="password" autocomplete="${reg&&!link||link&&!me.clave?'new':'current'}-password" required minlength="8" maxlength="128">`,alta&&!(link&&me.clave)?'Mínimo 8 caracteres.':'')}
  ${link&&me.conCorreo?'':`<button class="gold" id="enviar6">${alta?'Enviar código al correo':'Entrar'}</button>`}
  </form>
- <a style="color:#ffdc91;font-size:13px" target="_blank" rel="noopener" href="/privacidad">Privacidad y datos de tu cuenta ↗</a>
- ${clienteGoogle&&(!link||!me.conGoogle)?'<div id="googleBtn" style="display:flex;justify-content:center;margin:14px auto"></div>':''}
+ ${conCorreo?'':google}
+ ${alta?'':`<button style="color:#ffdc91;font-size:14px;min-height:44px;padding:8px" onclick="recuperar($('usuario6').value)">¿Olvidaste tu contraseña?</button>`}
+ <a class="legal6" style="color:#ffdc91;font-size:13px" target="_blank" rel="noopener" href="/privacidad">Privacidad y datos de tu cuenta ↗</a>
  ${link?'':`<button onclick="auth(${!reg})">${reg?'Ya tengo cuenta':'Crear una cuenta gratis'}</button>`}`)
  botonGoogle(link)
+ // Los valores previos se asignan como texto para no interpretar lo que escribió el jugador.
+ for(const [id,valor] of [['apodo',previos.apodo],['usuario6',previos.correo],['claveG',previos.clave]])if(valor&&$(id))$(id).value=valor
  $('form').onsubmit=async e=>{
   e.preventDefault()
   const name=$('apodo')?.value.trim(),pass=$('claveG').value,email=$('usuario6')?.value.trim()
   if(!alta)return send('login',{name:email,pass})
   if(!email)return
   const b=$('enviar6');b.disabled=true;b.textContent='Enviando…'
-  try{
-   const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'codigo',email,link})})
-   const v=await r.json()
-   if(!b.isConnected||!modal.open)return
-   if(!v.reto)return toast(v.error||'No se pudo enviar el código.')
-   box('Revisa tu correo',`<p>Escribe el código de seis cifras de Caída Criolla. Caduca en 10 minutos.</p><form id="verificar"><input id="pin6" aria-label="Código de verificación" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required style="text-align:center;letter-spacing:7px"><button class="gold">${link?'Vincular correo':'Verificar y crear cuenta'}</button></form><button onclick="auth(${reg},${link})">Volver a solicitar código</button>`)
-   $('verificar').onsubmit=ev=>{ev.preventDefault();send('correo',{link,name,pass,reto:v.reto,pin:$('pin6').value})}
-  }catch{toast('Error de conexión. Intenta de nuevo.')}finally{b.disabled=false;b.textContent='Enviar código al correo'}
+  const v=await pedirCodigo({email,link})
+  if(!b.isConnected||!modal.open)return
+  b.disabled=false;b.textContent='Enviar código al correo'
+  if(!v.reto)return avisoCampo(v.error||'No se pudo enviar el código.','#usuario6')
+  let reto=v.reto
+  box('Revisa tu correo',`<p>Enviamos un código de seis cifras a <b id="destino6"></b>. Caduca en 10 minutos.</p><form id="verificar">${campoForm('Código de verificación',campoPin('pin6'))}<button class="gold">${link?'Vincular correo':'Verificar y crear cuenta'}</button></form><button id="otro6"></button><button id="cambiar6">Cambiar ${reg&&!link?'apodo o correo':'correo'}</button>`)
+  $('destino6').textContent=email
+  $('verificar').onsubmit=ev=>{ev.preventDefault();send('correo',{link,name,pass,reto,pin:$('pin6').value})}
+  // Reenviar no abandona el paso: el código nuevo sustituye al anterior sin volver a rellenar nada.
+  reenvio($('otro6'),async()=>{const n=await pedirCodigo({email,link});if(n.reto)reto=n.reto;return n},'#pin6')
+  $('cambiar6').onclick=()=>auth(reg,link,{apodo:name,correo:email,clave:pass})
  }
 }
-function home(){if(practica)return location.assign('/');if(moviendo||busy)return;if(me.game?.win!=null){delete me.game;stamp='';render()}else if(me.game)leave();else modal.close()}
-function leave(){if(practica)return location.assign('/');if(moviendo||busy)return;box(me.game.names?'¿Abandonar partida?':'¿Salir de la sala?','<p>'+(me.game.names?'Perderás la partida y la apuesta.':'Recuperarás tu apuesta completa. Si creaste la sala, se cerrará para todos.')+'</p><button class="gold" onclick="send(\'leave\')">Confirmar</button><button onclick="modal.close()">Volver</button>')}
+// Recuperación por correo: un código de seis cifras autoriza a fijar una contraseña nueva.
+function recuperar(correo=''){
+ if(me.game&&me.game.win==null)return toast('Termina la partida primero.')
+ box('Recuperar contraseña',`<p>Te enviaremos un código de seis cifras al correo vinculado a tu cuenta.</p>
+ <form id="pedirClave">${campoForm('Correo electrónico','<input id="correoClave" type="email" required maxlength="254" autocomplete="email">')}<button class="gold" id="enviarClave">Enviar código</button></form>
+ <p>Si entras con Google no necesitas contraseña: vuelve y elige «Continuar con Google».</p><button onclick="auth()">Volver a iniciar sesión</button>`)
+ // El valor se asigna como texto para no interpretar lo que haya escrito el jugador.
+ $('correoClave').value=correo.includes('@')?correo.trim():''
+ $('pedirClave').onsubmit=async e=>{
+  e.preventDefault()
+  const email=$('correoClave').value.trim(),b=$('enviarClave')
+  if(!email)return
+  b.disabled=true;b.textContent='Enviando…'
+  const v=await pedirCodigo({email,recuperar:true})
+  if(!b.isConnected||!modal.open)return
+  b.disabled=false;b.textContent='Enviar código'
+  if(!v.reto)return avisoCampo(v.error||'No se pudo enviar el código.','#correoClave')
+  let reto=v.reto
+  box('Revisa tu correo',`<p>Enviamos un código de seis cifras a <b id="destinoClave"></b>. Caduca en 10 minutos.</p><form id="nuevaClave">${campoForm('Código de verificación',campoPin('pinClave'))}${campoForm('Contraseña nueva','<input id="claveNueva" type="password" autocomplete="new-password" required minlength="8" maxlength="128">','Mínimo 8 caracteres.')}<button class="gold">Cambiar contraseña y entrar</button></form><button id="otroCodigo"></button><button id="cambiarClave">Cambiar correo</button>`)
+  $('destinoClave').textContent=email
+  $('nuevaClave').onsubmit=ev=>{ev.preventDefault();send('clave',{pass:$('claveNueva').value,reto,pin:$('pinClave').value})}
+  reenvio($('otroCodigo'),async()=>{const n=await pedirCodigo({email,recuperar:true});if(n.reto)reto=n.reto;return n},'#pinClave')
+  $('cambiarClave').onclick=()=>recuperar(email)
+ }
+}
+// La consulta periódica no bloquea la salida. Solo se espera a una acción en curso.
+function home(){if(practica)return location.assign('/');if(moviendo||busy&&!sondeo)return;if(me.game?.win!=null){delete me.game;stamp='';render()}else if(me.game)leave();else modal.close()}
+function leave(){if(practica)return location.assign('/');if(moviendo||busy&&!sondeo)return;box(me.game.names?'¿Abandonar partida?':'¿Salir de la sala?','<p>'+(me.game.names?'Perderás la partida y la apuesta.':'Recuperarás tu apuesta completa. Si creaste la sala, se cerrará para todos.')+'</p><button class="gold" onclick="send(\'leave\')">Confirmar</button><button onclick="modal.close()">Volver</button>')}
 // Las invitaciones solo preparan la mesa. El servidor valida el saldo, la sala y el importe al confirmar.
 // Cada opción fija el número de invitados y el orden de los equipos.
 const formatos={duelo:'2 · Uno contra uno',aliados:'4 · Tú y un amigo contra 2 IA',tres:'3 · Todos contra todos',parejas:'4 · Dos parejas',cuatro:'4 · Todos contra todos'}
 const explicarModo=m=>({duelo:'Invita a un amigo.',aliados:'Tu amigo y tú comparten puntos contra Cacao IA y Mango IA.',tres:'Invita a dos amigos. Cada uno suma sus puntos.',parejas:'Invita a tres amigos. El primer invitado es rival, el segundo es tu compañero y el tercero es rival.',cuatro:'Invita a tres amigos. Cada uno suma sus puntos.'})[m]
-function elegirSala(){
- box('Crear sala privada',`<label for="formato">Jugadores y equipos</label><select id="formato" onchange="$('ayudaModo').textContent=explicarModo(this.value)">${Object.entries(formatos).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')}</select><p id="ayudaModo">${explicarModo('duelo')}</p><p>Apuesta por jugador</p><div class="tabs">${chips()}</div><button class="mint" onclick="send('room',{modo:$('formato').value})">Crear y compartir</button><button onclick="start(false)">Volver</button>`)
+// El formato se elige antes que el modo: cada uno ofrece solo las mesas que existen para él.
+const formas={duelo:'1 vs 1',dos:'2 vs 2',tres:'3 jugadores',cuatro:'4 jugadores'}
+const botonModo=(accion,dibujo,titulo,texto)=>'<button class="mode" onclick="'+accion+'">'+icon(dibujo)+'<div><b>'+titulo+'</b><span>'+texto+'</span></div>'+importe()+'</button>'
+function inicio(){
+ const modos={
+  duelo:botonModo('start(true)',4,'Contra la IA','Juega a tu ritmo')+botonModo('start(false)',5,'Multijugador','Busca rival o invita a un amigo'),
+  dos:botonModo("abrirSala('aliados')",4,'Equipo contra la IA','Tú y un amigo contra dos IA')+botonModo("abrirSala('parejas')",5,'Dos parejas','Cuatro personas, dos contra dos'),
+  tres:botonModo("abrirSala('tres')",5,'Sala de tres','Todos contra todos con dos amigos'),
+  cuatro:botonModo("abrirSala('cuatro')",5,'Sala de cuatro','Todos contra todos con tres amigos')
+ }[formato]
+ const nota={duelo:'',dos:'<button onclick="location.assign(\'/?practica=parejas\')">Practicar solo contra la IA · sin monedas</button>',tres:'<span>Contra la IA se juega en 1 vs 1 o en 2 vs 2.</span>',cuatro:'<span>Para jugar en parejas elige 2 vs 2.</span>'}[formato]
+ return `<div class="kicker">Formato</div><div class="tabs formas6" role="group" aria-label="Formato de la partida">${Object.entries(formas).map(([v,n])=>'<button class="chip '+(v===formato?'sel':'')+'" aria-pressed="'+(v===formato)+'" onclick="elegirFormato(\''+v+'\')">'+n+'</button>').join('')}</div><div class="kicker">Apuesta</div><div class="tabs" role="group" aria-label="Apuesta por jugador">${chips()}</div><div class="choices">${modos}</div><div class="extra6">${nota}<button onclick="unirse()">Tengo un código de sala</button></div>`
+}
+function elegirFormato(v){
+ formato=v;recordarInicio()
+ const zona=$('inicio6')
+ if(!zona)return
+ zona.innerHTML=inicio();zona.querySelector('.formas6 [aria-pressed=true]')?.focus({preventScroll:true})
+}
+// Sala privada del formato elegido: explica los asientos y deja ajustar la apuesta antes de crearla.
+function abrirSala(modo){
+ if(!me.name||me.guest){motivoAcceso='Para jugar con amigos necesitas una cuenta.';return auth(true)}
+ box('Sala privada',`<strong class="yellow">${formatos[modo]}</strong><p>${explicarModo(modo)}</p><p>Apuesta por jugador</p><div class="tabs">${chips()}</div><button class="mint" onclick="crearSala('${modo}')">Crear y compartir ${importe()}</button><button onclick="modal.close()">Volver</button>`)
+}
+async function crearSala(modo){
+ await send('room',{modo})
+ const g=me.game
+ // Un servidor que no conoce el formato abre una mesa de dos. Se avisa antes de que nadie entre en ella.
+ if(g&&!g.names&&modo!=='duelo'&&g.modo!==modo)box('Formato no disponible',`<p>«${formatos[modo]}» todavía no se puede jugar en línea: el servidor ha abierto una sala de 1 contra 1.</p><button class="gold" onclick="send('leave')">Cancelar la sala</button><button class="outline" onclick="modal.close()">Usar esta sala para 1 contra 1</button><p class="nota6">Al cancelar recuperas tu apuesta completa.</p>`)
+}
+// El mismo formulario de código sirve en el inicio y en el diálogo de multijugador.
+const formUnirse='<form id="join"><input required maxlength="500" placeholder="Pega el código o enlace" aria-label="Código o enlace de sala" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="gold">Unirme a la mesa</button></form>'
+function activarUnirse(){
+ $('join').onsubmit=e=>{
+  e.preventDefault()
+  const t=e.target[0].value.trim(),s=leerSala(t)
+  if(!s)return avisoCampo('Usa el código de 8 caracteres o el enlace de Caída.','#join input')
+  if(t.length===8)return send('join',s)
+  invitacion=s;mostrarInvitacion()
+ }
+}
+function unirse(){
+ if(!me.name||me.guest){motivoAcceso='Para jugar en línea necesitas una cuenta.';return auth(true)}
+ box('Unirme a una sala',`<p>Apuesta de la sala</p><div class="tabs">${chips()}</div>${formUnirse}<p class="nota6">Con el enlace de invitación la apuesta se ajusta sola.</p><button onclick="modal.close()">Volver</button>`)
+ activarUnirse()
 }
 // Mesa de grupo. El orden visual siempre empieza a la izquierda del jugador local.
 const trazosMesa={
@@ -1057,10 +1382,43 @@ function barraMesa(g){
  <div class="boteMesa" title="Bote de la partida">${coin}${g.practica?'Práctica':g.bet*g.names.length||'Gratis'}</div>
  ${sonidoMesa()}<button title="Reglas (R)" aria-label="Reglas" onclick="rules()">${signoMesa('reglas')}</button></div>`
 }
+// Cierre común a las dos mesas: rótulo grande, premio contado y revancha en un toque con la apuesta a la vista.
+function finPartida(g,gane,clase){
+ const rotulo=gane?(g.duo?'¡Ganaron!':'¡Ganaste!'):g.duo?'Ganó la otra pareja':'Ganó '+g.names[g.win]
+ const neto=gane?g.bet*(g.factor||1)+15:g.bet,precio=g.bet?'★ '+g.bet:'Gratis'
+ const otra=g.practica?'':g.bot?'Jugar otra · '+precio:g.quick?'Otro rival · '+precio:''
+ return `<div class="${clase} finPartida ${gane?'gane':'perdi'}"><strong class="rotulo">${rotulo}</strong>
+ <span class="premio${g.practica||!neto?' neutro':''}">${g.practica?'Práctica sin monedas':neto?(gane?'+':'−')+'<b data-total="'+neto+'">'+neto+'</b> monedas':'Sin monedas en juego'}</span>
+ <span class="motivoFin">${textoEvento(g.log[0])}</span>
+ <div class="accionesFin">${otra?'<button class="gold" onclick="otraPartida()">'+otra+'</button>':''}<button class="${otra?'outline':'gold'}" onclick="home()">${otra?'Inicio':'Volver al inicio'}</button></div></div>`
+}
+async function otraPartida(){
+ const g=me.game
+ if(!g||g.win==null||moviendo||busy&&!sondeo)return
+ bet=g.bet
+ await send(g.bot?'bot':'quick')
+}
+// El recuento se anima una sola vez por partida y nunca con movimiento reducido.
+let premioVisto=''
+function contarPremio(g){
+ const el=g?.win!=null&&root.querySelector?uno('.premio b'):null
+ if(!el||premioVisto===g.code)return
+ premioVisto=g.code
+ const total=Number(el.dataset.total)
+ if(!total||document.hidden||sinMovimiento())return
+ // Con temporizador y no con fotogramas: así el recuento también termina en una pestaña en segundo plano.
+ const inicio=performance.now()
+ el.textContent='0'
+ const reloj=setInterval(()=>{
+  const k=Math.min(1,(performance.now()-inicio)/700)
+  if(el.isConnected)el.textContent=Math.round(total*(1-Math.pow(1-k,3)))
+  if(k===1||!el.isConnected)clearInterval(reloj)
+ },40)
+ document.querySelector('.wallet')?.animate?.([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:420,delay:600,easing:'ease-out'})
+}
 function mesaGrupo(g,gane){
  const turno=g.turn===g.i,fin=g.win!=null
  const orden=g.names.map((_,k)=>(g.i+1+k)%g.names.length).slice(0,-1)
- const resultado=gane?(g.duo?'¡Ganaron!':'¡Ganaste!'):g.duo?'Ganó la otra pareja':'Ganó '+g.names[g.win]
  const lugar=orden.map(k=>puestoMesa(g,k)).join('')
  const reloj=`<span class="relojMesa">${signoMesa('tiempo')}<b id="clock">${g.left}</b><span>s</span></span>`
  const registro=`<button class="registroMesa" aria-label="Historial" title="Historial (H)" onclick="historyBox()">${signoMesa('historial')}<span>Historial</span><kbd>H</kbd></button>`
@@ -1075,20 +1433,20 @@ function mesaGrupo(g,gane){
   <div class="cartasMesa"><div class="cards centro" data-total="${g.t.length}">${centro||'Mesa vacía'}</div></div>
   <div class="pieCampo">${g.last!=null&&!fin?'◆ Última carta · '+[1,2,3,4,5,6,7,10,11,12][g.last%10]:'✦'}</div>
  </div>
- <div class="avisoTurno" role="status"><span class="status">${fin?resultado:turno?'Tu turno · Elige una carta':'Turno de '+g.names[g.turn]}</span>${fin||g.practica?'':reloj}</div>
+ <div class="avisoTurno" role="status"><span class="status">${fin?'Partida terminada':turno?'Tu turno · Elige una carta':'Turno de '+g.names[g.turn]}</span>${fin||g.practica?'':reloj}</div>
  <div class="zonaPropia">${puestoMesa(g,g.i)}
- ${fin?`<div class="finalMesa"><b>${textoEvento(g.log[0])}</b><p>${g.practica?'Práctica sin monedas':(gane?'+':'−')+(gane?g.bet*(g.factor||1)+15:g.bet)+' monedas netas'}</p><button class="gold" onclick="home()">Volver al inicio</button></div>`:`<div class="cards play">${mano}</div><div class="notaMesa">${canto||'<span>Meta · 24 puntos</span>'}<small>${g.duo?'Puntos en pareja':'Individual'} · Base ${g.cuotas?.[g.i]??(g.duo?20:10)}</small></div>`}
+ ${fin?finPartida(g,gane,'finalMesa'):`<div class="cards play">${mano}</div><div class="notaMesa">${canto||'<span>Meta · 24 puntos</span>'}<small>${g.duo?'Puntos en pareja':'Individual'} · Base ${g.cuotas?.[g.i]??(g.duo?20:10)}</small></div>`}
  </div></div>`
 }
 // Se ignoran repeticiones, diálogos abiertos y acciones fuera de turno.
 document.addEventListener('keydown',e=>{
  const g=me.game
- if(!g?.names||g.names.length<3||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]'))return
+ if(!g?.names||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]'))return
  const letra=e.key.toLowerCase()
  if(letra==='escape'&&!moviendo)home()
  else if(letra==='h')historyBox()
  else if(letra==='r')rules()
- else if(letra==='m')uno('.mandos [aria-pressed]')?.click()
+ else if(letra==='m')uno('.mandos [aria-pressed],.vozCantos')?.click()
  else if(/^[123]$/.test(letra)&&!g.pendiente&&!moviendo&&g.turn===g.i&&g.win==null)todos('.play button')[Number(letra)-1]?.click()
  else return
  e.preventDefault()
@@ -1155,33 +1513,38 @@ function esperaSala(g){
  <button class="${navigator.share?'outline':'mint'}" onclick="copiarSala(true)">Copiar enlace</button>`}
  <p>${g.quick?'Tiempo restante':'La sala caduca en'} <b class="yellow" id="tiempoSala" data-codigo="${g.code+g.rev}">${resto}</b></p><button onclick="leave()">${g.quick?'Cancelar búsqueda':'Cancelar sala'}</button></section>`
 }
-function chips(){return [0,50,100,250].map(n=>'<button class="chip '+(n===bet?'sel':'')+'" onclick="bet='+n+';document.querySelectorAll(\'.tabs\').forEach(t=>t.innerHTML=chips())">'+(n?coin+n:'Gratis')+'</button>').join('')}
+function chips(){return [0,50,100,250].map(n=>'<button class="chip '+(n===bet?'sel':'')+'" aria-pressed="'+(n===bet)+'" onclick="bet='+n+';pintarApuesta()">'+(n?coin+n:'Gratis')+'</button>').join('')}
+// Los botones de modo muestran siempre lo que se arriesga al pulsarlos.
+const importe=()=>'<em class="importe'+(bet?' pago':'')+'">'+(bet?coin+bet:'Gratis')+' →</em>'
+function pintarApuesta(){
+ recordarInicio()
+ document.querySelectorAll('.tabs:not(.formas6)').forEach(t=>t.innerHTML=chips())
+ document.querySelectorAll('.importe').forEach(e=>e.outerHTML=importe())
+}
 async function start(ai){
- if((!ai||bet)&&(!me.name||me.guest))return auth(true)
- if(ai){if(!me.name)await send('guest');if(me.name)send('bot');return}
- box('Multijugador',`<p>Apuesta por jugador</p><div class="tabs">${chips()}</div><button class="mint" onclick="elegirSala()">Crear sala privada</button><p>Comparte un enlace o un código con tu amigo.</p><form id="join"><input required maxlength="500" placeholder="Pega el código o enlace" aria-label="Código o enlace de sala" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="gold">Unirme a la mesa</button></form><hr style="border:0;border-top:1px solid #fff3;margin:18px 0"><button class="outline" onclick="send('quick')">Buscar rival al azar</button>`)
- $('join').onsubmit=e=>{
-  e.preventDefault()
-  const t=e.target[0].value.trim(),s=leerSala(t)
-  if(!s)return toast('Usa el código de 8 caracteres o el enlace de Caída.')
-  if(t.length===8)return send('join',s)
-  invitacion=s;mostrarInvitacion()
+ if((!ai||bet)&&(!me.name||me.guest)){
+  motivoAcceso=ai?'Para apostar '+bet+' monedas contra la IA necesitas una cuenta. Elige «Gratis» para jugar sin registrarte.':'Para jugar en línea necesitas una cuenta.'
+  return auth(true)
  }
+ if(ai){if(!me.name)await send('guest');if(me.name)send('bot');return}
+ box('Multijugador · 1 vs 1',`<p>Apuesta por jugador</p><div class="tabs">${chips()}</div><button class="mint" onclick="crearSala('duelo')">Crear sala privada</button><p>Comparte un enlace o un código con tu amigo.</p>${formUnirse}<hr style="border:0;border-top:1px solid #fff3;margin:18px 0"><button class="outline" onclick="send('quick')">Buscar rival al azar</button>`)
+ activarUnirse()
 }
 function lobby(){root.innerHTML=`<section class="hero"><div class="fan">${carta(22)+carta(0)}</div><div class="fan b">${carta(30)+carta(12)}</div><div class="stars">${rep(8,i=>'<span style="transform:translateY('+Math.pow(i-3.5,2)*1.25+'px)">★</span>')}</div><h1>Caída</h1><div class="flag">${svg('<path fill="#ffc33c" d="M1 22Q105-10 262 7Q114 6 1 22"/><path fill="#28a3eb" d="M25 25Q156 4 252 11Q148 11 25 25"/><path fill="#ff5441" d="M53 28Q149 12 228 15Q147 16 53 28"/>','0 0 264 30')}</div><div class="sub">Baraja venezolana</div></section>
-<div class="kicker">Elige tu modo</div><div class="choices"><button class="mode" onclick="start(true)">${icon(4)}<div><b>Contra la IA</b><span>Juega a tu ritmo</span></div><i>→</i></button><button class="mode" onclick="start(false)">${icon(5)}<div><b>Multijugador</b><span>Busca rival o invita a un amigo</span></div><i>→</i></button></div><div class="kicker">Apuesta por partida</div><div class="tabs">${chips()}</div><div class="hint">${me.name&&!me.guest?'Monedas virtuales · +15 por victoria':'Prueba gratis contra la IA o <button style="padding:0;color:#ffdb85" onclick="auth(true)">crea tu cuenta</button> para jugar en línea.'}</div><div class="cats"><button class="outline" onclick="stats()">Mi perfil</button><button class="outline" onclick="tienda()">Tienda y colección</button></div><a href="/privacidad" style="color:#b4d7ce;font-size:12px">Privacidad</a>`}
+<div id="inicio6">${inicio()}</div><div class="hint">${me.name&&!me.guest?'Monedas virtuales · +15 por victoria':'Prueba gratis contra la IA o <button style="padding:0;color:#ffdb85" onclick="auth(true)">crea tu cuenta</button> para jugar en línea.'}</div><div class="cats"><button class="outline" onclick="stats()">Mi perfil</button><button class="outline" onclick="tienda()">Tienda</button><button class="outline" onclick="ajustes()">Ajustes</button></div><a class="legal6" href="/privacidad" style="color:#b4d7ce;font-size:12px">Privacidad</a>`}
 function pintarMesa(){
  if(me.game?.looks?.some(l=>Number.isInteger(pieza('mano',l)[5])))prepararColeccion()
  let g=me.game
- $('account').innerHTML=(me.name&&!me.guest?'<div class="wallet">'+coin+me.coins+'</div>':'')+'<button class="outline" onclick="'+(me.name&&!me.guest?'stats()':'auth()')+'">'+(me.name?avatar(me.look):icon(3))+(me.name&&!me.guest?me.name:'Iniciar sesión')+'</button>'
+ $('account').innerHTML=(me.name&&!me.guest?'<div class="wallet">'+coin+me.coins+'</div>':'')+'<button class="outline" '+(me.name&&!me.guest?'title="Mi perfil" ':'')+'onclick="'+(me.name&&!me.guest?'stats()':'auth()')+'">'+(me.name?avatar(me.look):icon(3))+(me.name&&!me.guest?me.name:'Iniciar sesión')+'</button>'
  if(!g)return lobby()
  if(!g.names)return esperaSala(g)
  let i=g.i,j=(i+1)%g.names.length,my=g.turn===i,end=g.win!=null,grupo=g.names.length>2,gane=g.win===i||(g.duo&&g.win!=null&&g.win%2===i%2)
  if(g.pendiente&&!end){root.innerHTML=eleccion(g);pintarTiempo(g.left);return}
  if(grupo){root.innerHTML=mesaGrupo(g,gane);pintarTiempo(g.left);return}
  const player=k=>'<div class="player"><b>'+avatar(g.looks[k])+' '+(k===i?'Tú':g.names[k])+'</b><span class="score" id="score'+k+'">'+g.score[k]+' / 24</span><span class="montoncito" id="pila'+k+'">'+carta(-1)+'</span><span>'+g.count[k]+' cartas</span>'+((grupo?k===i:k===j)?botonVoz():'')+'</div>'
- root.innerHTML=`<div class="board"><div class="bar"><button onclick="home()">← ${end?'Inicio':'Salir'}</button><span>Mano ${g.num} · ${g.round?'Vuelta '+g.round+'/'+(12/g.names.length):'Echada'}</span><b>${coin} Bote ${g.bet*g.names.length}</b><button onclick="rules()">Reglas</button></div>${player(j)+'<div class="enemy">'+rep(g.opp,()=>carta(-1,g.looks[j]))+insigniaRival(g)+'</div>'}<div class="table"><div class="bar"><span class="mazo"><span id="mazo" class="${g.deck?'':'agotado'}">${carta(-1)}</span>Mazo <b id="restan">${g.deck}</b></span><button id="resumen" class="yellow" onclick="historyBox()">${textoEvento(g.log[0])} ☰</button></div><div class="cards centro" data-total="${g.t.length}">${g.t.map(c=>carta(c).replace('<svg','<svg data-carta="'+c+'" class="'+(c===g.last?'last':'')+'"')).join('')||'Mesa vacía'}</div></div>${player(i)}<div class="status">${end?(gane?(g.duo?'¡Ganaron!':'¡Ganaste!'):g.duo?'Ganó la otra pareja':'Ganó '+g.names[g.win]):(my?'Tu turno · elige una carta':'Turno de '+g.names[g.turn])}${!end&&!g.bot?' · <span id="clock">'+g.left+'</span> s':''}</div>
-${end?'<div class="resultado"><p>'+textoEvento(g.log[0])+' · '+(gane?'+':'−')+(gane?g.bet*(g.factor||1)+15:g.bet)+' monedas netas</p><button class="gold" onclick="home()">Volver al inicio</button></div>':`<div class="hueco">${cantoVista(g)}</div><div class="cards play">${g.hand.map(c=>'<button data-carta="'+c+'" '+(my?'':'disabled')+' aria-label="Jugar '+[1,2,3,4,5,6,7,10,11,12][c%10]+' de '+['oros','copas','espadas','bastos'][Math.floor(c/10)]+'" onclick="send(\'play\',{card:'+c+'})">'+carta(c)+'</button>').join('')}</div>`}</div>`
+ root.innerHTML=`<div class="board${my&&!end?' miTurno':''}"><div class="bar"><button onclick="home()" title="${end?'Inicio':'Salir'} (Esc)" aria-keyshortcuts="Escape">← ${end?'Inicio':'Salir'}</button><span>Mano ${g.num} · ${g.round?'Vuelta '+g.round+'/'+(12/g.names.length):'Echada'}</span><b>${coin} Bote ${g.bet*g.names.length}</b><button onclick="rules()" title="Reglas (R)" aria-keyshortcuts="R">Reglas</button></div>${player(j)+'<div class="enemy">'+rep(g.opp,()=>carta(-1,g.looks[j]))+insigniaRival(g)+'</div>'}<div class="table"><div class="bar"><span class="mazo"><span id="mazo" class="${g.deck?'':'agotado'}">${carta(-1)}</span>Mazo <b id="restan">${g.deck}</b></span><button id="resumen" class="yellow" title="Historial (H)" aria-keyshortcuts="H" onclick="historyBox()">${textoEvento(g.log[0])} ☰</button></div><div class="cards centro" data-total="${g.t.length}">${g.t.map(c=>carta(c).replace('<svg','<svg data-carta="'+c+'" class="'+(c===g.last?'last':'')+'"')).join('')||'Mesa vacía'}</div></div>${player(i)}<div class="status"><span role="status">${end?'Partida terminada':(my?'Tu turno · elige una carta':'Turno de '+g.names[g.turn])}</span>${!end&&!g.bot?'<span class="relojMesa">'+signoMesa('tiempo')+'<b id="clock">'+g.left+'</b><span>s</span></span>':''}</div>
+${end?finPartida(g,gane,'resultado'):`<div class="hueco">${cantoVista(g)}</div><div class="cards play">${g.hand.map((c,k)=>'<button data-carta="'+c+'" '+(my?'':'disabled')+' aria-keyshortcuts="'+(k+1)+'" aria-label="Jugar '+[1,2,3,4,5,6,7,10,11,12][c%10]+' de '+['oros','copas','espadas','bastos'][Math.floor(c/10)]+'" onclick="send(\'play\',{card:'+c+'})">'+carta(c)+'<kbd>'+(k+1)+'</kbd></button>').join('')}</div>`}</div>`
+ pintarTiempo(g.left)
 }
 // El historial se mantiene aparte de la mesa para que el desplazamiento no se reinicie.
 let soloPuntos=false,ascendente=false
@@ -1219,9 +1582,18 @@ function historyBox(){
  $('bitacora').showModal()
  actualizarHistorial(true)
 }
+// El título de la pestaña y un tono avisan del turno aunque el jugador esté mirando otra cosa.
+const tituloBase=document.title
+const tocaJugar=g=>!!g?.names&&g.win==null&&g.turn===g.i
+function avisarTurno(antes,g){
+ if(!tocaJugar(g)||g.bot||g.practica||tocaJugar(antes)&&antes.code===g.code)return
+ tono([660,880],.12);vibrar(40)
+}
 function render(){
  const g=me.game
+ document.title=(tocaJugar(g)?'● Tu turno · ':'')+tituloBase
  pintarMesa()
+ contarPremio(g)
  if(!root.insertAdjacentHTML)return
  const panel=$('lateral')
  if(!g?.names){
@@ -1233,17 +1605,27 @@ function render(){
  panel.hidden=false;panel.dataset.sala=g.code||'local'
  $('leyenda').textContent=g.names.length>2?g.names.map((n,k)=>g.i===k?'Tú':n).join(' · '):'Tú · '+g.names[1-g.i]
  rellenar($('cronica'),g,false,nueva)
- const ult=textoEvento(g.log.find(x=>textoEvento(x).includes(' juega '))||g.log[0])
- if(g.names.length===2)root.insertAdjacentHTML('beforeend','<button class="acceso" onclick="historyBox()"><b>☷ Historial</b><span>'+ult+'</span><i>⌃</i></button>')
+ // La última jugada ya se lee sobre la mesa: aquí solo se indica cuántas hay registradas.
+ const ver=(g.log[0]?.n?'Jugada '+g.log[0].n+' · ':'')+'Ver todas'
+ if(g.names.length===2)root.insertAdjacentHTML('beforeend','<button class="acceso" onclick="historyBox()"><b>☷ Historial</b><span>'+ver+'</span><i>⌃</i></button>')
  actualizarHistorial()
 }
 
 // El aviso de tiempo combina color y signo para que no dependa de distinguir el rojo.
+// En el turno propio se añade un tono al entrar en los últimos 15 segundos y en la cuenta final.
+let relojAvisado='',ultimoTic=null
 function pintarTiempo(n){
  const x=$('clock')
  if(!x)return
  x.textContent=Math.max(0,n)
- x.closest('.relojMesa')?.classList.toggle('urgente',n<=15)
+ const caja=x.closest('.relojMesa'),g=me.game
+ caja?.classList.toggle('urgente',n<=15)
+ caja?.classList.toggle('justo',n>15&&n<=30)
+ if(!tocaJugar(g)||g.bot||g.practica)return
+ const turno=[g.code,g.seq,!!g.pendiente].join('/')
+ if(n<=15&&relojAvisado!==turno){relojAvisado=turno;tono([880,660],.12);vibrar([60,80,60])}
+ else if(n<=5&&n>0&&n!==ultimoTic)tono([990],.07)
+ ultimoTic=n
 }
 // Entrenamiento local sin sesión, pagos ni escrituras. Se usa el motor de la V6.
 const practica=new URLSearchParams(location.search).get('practica')==='parejas'?crearPractica():null
@@ -1412,35 +1794,51 @@ function robot(g){
  }
 }
 
-// Si llega un toque durante el sondeo se conserva solo el primero de la misma revisión.
+// Si llega un toque durante el sondeo se conserva el primero y se envía al terminar la consulta.
+// Vale para cualquier acción y cualquier mesa. Se descarta si entretanto cambió la situación.
+// Último botón pulsado: se marca como ocupado mientras viaja la petición que disparó.
+let ultimoBoton=null,horaBoton=0
+document.addEventListener('click',e=>{const b=e.target.closest?.('button');if(b){ultimoBoton=b;horaBoton=performance.now()}},true)
+const botonReciente=()=>ultimoBoton?.isConnected&&performance.now()-horaBoton<1500?ultimoBoton:null
 let sondeo=false,pendienteLocal=null
-async function send(op,data={}){
+const firmaMesa=()=>[me.game?.code,!!me.game?.names,me.game?.win!=null].join('/')
+const botonCarta=(op,data)=>op==='play'&&root.querySelectorAll?todos('.play button').find(b=>Number(b.dataset.carta)===data.card):null
+async function send(op,data={},boton=null){
  if(moviendo)return
  if(busy){
-  if(sondeo&&me.game?.names?.length>2&&['play','echar'].includes(op)&&!pendienteLocal)pendienteLocal={op,data,rev:me.game.rev,code:me.game.code}
+  if(sondeo&&op!=='state'&&!pendienteLocal){
+   const espera=botonCarta(op,data)||botonReciente()
+   espera?.setAttribute('aria-busy','true')
+   // Quien espera el resultado (por ejemplo, entrar como invitado antes de abrir mesa) recibe el aviso al completarse.
+   return new Promise(fin=>{pendienteLocal={op,data,boton:espera,rev:me.game?.rev,firma:firmaMesa(),fin}})
+  }
   return
  }
  if(op==='state'&&me.game?.bot&&Date.now()<calmaHasta)return
  busy=true;sondeo=op==='state'
- const botonEnviado=op==='play'&&me.game?.names?.length>2?todos('.play button').find(b=>Number(b.dataset.carta)===data.card):null
+ const botonEnviado=botonCarta(op,data)||(op==='state'?null:boton?.isConnected?boton:botonReciente())
  if(botonEnviado)botonEnviado.setAttribute('aria-busy','true')
  try{
  let v=practica?practica(op,data):await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,bet,plazas:4,compacto:!!me.game?.names,code:me.game?.code,rev:me.game?.rev,...data})})).json()
  if(v.error){
   if(op==='join'&&invitacion){invitacion=null;modal.close();start(false)}
-  return toast(v.error)
+  return (['login','correo','clave','google','join','apodo','baja'].includes(op)?avisoCampo:toast)(v.error)
  }
  if(v.sinCambios){pintarTiempo(v.left);return}
  let key=[v.name,v.coins,v.game?.code,v.game?.rev,v.game?.names?'':v.game?.left].join('/')
- if(key!==stamp||op!=='state'){stamp=key;if(op!=='state'||v.game?.win!=null||v.game?.names&&!me.game?.names)modal.close();let anterior=me.game;me=v;if(v.game?.pendiente&&!anterior?.pendiente)calmaHasta=Date.now()+950;await presentar(anterior,v.game);if(op==="correo"||op==="google")toast(data.link?"Cuenta vinculada":"¡Bienvenido a Caída!");if(op==='join')invitacion=null
- if(invitacion&&['login','correo','google'].includes(op)&&me.name&&!me.guest)mostrarInvitacion()
- if(data.item)tienda(catalogo.find(x=>x[1]===data.item)[0])}
+ if(key!==stamp||op!=='state'){stamp=key;if(op!=='state'||v.game?.win!=null||v.game?.names&&!me.game?.names)modal.close();let anterior=me.game;me=v;if(v.game?.pendiente&&!anterior?.pendiente)calmaHasta=Date.now()+950;await presentar(anterior,v.game);avisarTurno(anterior,v.game);if(op==="correo"||op==="google")toast(data.link?"Cuenta vinculada":"¡Bienvenido a Caída!");if(op==='clave')toast(me.name&&!me.guest?'Contraseña cambiada. Ya estás dentro.':'No se pudo cambiar la contraseña. Solicita otro código.');if(op==='apodo')toast(me.name===data.name?'Apodo cambiado: ahora eres '+me.name+'.':'El apodo no se pudo cambiar. Inténtalo más tarde.');if(op==='baja')toast(me.name?'La cuenta no se pudo borrar. Inténtalo más tarde.':'Tu cuenta se ha borrado.');if(op==='join')invitacion=null
+ if(invitacion&&['login','correo','clave','google'].includes(op)&&me.name&&!me.guest)mostrarInvitacion()
+ if(data.item)tienda(catalogo.find(x=>x[1]===data.item)[0],true)}
  else if(v.game)pintarTiempo(v.game.left)
  }catch(e){toast('Error de conexión. Vuelve a intentarlo.')}finally{
   botonEnviado?.removeAttribute('aria-busy')
   busy=false;sondeo=false
   const p=pendienteLocal;pendienteLocal=null
-  if(p&&me.game?.code===p.code&&me.game.rev===p.rev&&me.game.win==null&&me.game.turn===me.game.i)send(p.op,p.data)
+  if(p){
+   const jugada=['play','echar'].includes(p.op)
+   if(p.firma===firmaMesa()&&(!jugada||me.game?.rev===p.rev&&tocaJugar(me.game)))send(p.op,p.data,p.boton).then(p.fin)
+   else{(botonCarta(p.op,p.data)||p.boton)?.removeAttribute('aria-busy');p.fin()}
+  }
  }
 }
 // Resuelve el retorno antes de pedir el estado para no perder la solicitud si la mesa está ocupada.
