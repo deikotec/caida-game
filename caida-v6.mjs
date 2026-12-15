@@ -105,7 +105,7 @@ const servidor=createServer(async(req,res)=>{
    try{x=JSON.parse(body)}catch{return fallo(400,'Datos inválidos')}
    if(!x||typeof x.op!=='string'||(x.code!=null&&!/^[A-F0-9]{8}$/.test(x.code)))return fallo(400,'Comprueba el código de ocho caracteres.')
    const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').at(-1).trim()
-   if(!permitir(ip,['login','register','guest','codigo','correo','google'].includes(x.op)))return fallo(429,'Demasiadas solicitudes. Espera un minuto.')
+   if(!permitir(ip,['login','register','guest','codigo','correo','clave','google','apodo','baja'].includes(x.op)))return fallo(429,'Demasiadas solicitudes. Espera un minuto.')
   }
   if(url.pathname==='/'){
    const nonce=randomBytes(24).toString('hex')
@@ -123,16 +123,18 @@ const servidor=createServer(async(req,res)=>{
    if(email.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email))return fallo(400,'Revisa el correo electrónico.')
    if((limites.get(email)?.fin||0)>ahora)return fallo(429,'Espera un minuto para pedir otro código.')
    if(!permitir('envios',true))return fallo(429,'Espera un minuto antes de solicitar otro código.')
+   // Un código de recuperación solo sirve para cambiar la contraseña, nunca para registrar o vincular.
+   const recuperar=x.recuperar===true
    limites.set(email,{fin:ahora+60000})
    const pin=String(randomInt(100000,1000000)),reto=randomBytes(24).toString('hex')
-   const envio=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'content-type':'application/json'},body:JSON.stringify({from:'Caída Criolla <caida@bastadeexcusas.com>',to:[email],subject:'Tu código de Caída Criolla',text:'Tu código para '+(x.link?'vincular tu correo a tu perfil':'crear tu cuenta')+' es '+pin+'. Caduca en 10 minutos. No lo compartas. Si no lo solicitaste, ignora este correo.'}),signal:AbortSignal.timeout(10000)})
+   const envio=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'content-type':'application/json'},body:JSON.stringify({from:'Caída Criolla <caida@bastadeexcusas.com>',to:[email],subject:'Tu código de Caída Criolla',text:'Tu código para '+(recuperar?'restablecer tu contraseña':x.link?'vincular tu correo a tu perfil':'crear tu cuenta')+' es '+pin+'. Caduca en 10 minutos. No lo compartas. Si no lo solicitaste, ignora este correo.'}),signal:AbortSignal.timeout(10000)})
    if(!envio.ok){console.warn('Entrega de correo',envio.status);return fallo(502,'No se pudo enviar el código. Inténtalo más tarde.')}
-   retos.set(reto,{email,pin,link:!!x.link,sesion,fin:ahora+600000,intentos:5})
+   retos.set(reto,{email,pin,link:!recuperar&&!!x.link,recuperar,sesion,fin:ahora+600000,intentos:5})
    res.setHeader('content-type','application/json');return res.end(JSON.stringify({reto}))
   }
-  if(x.op==='correo'){
+  if(x.op==='correo'||x.op==='clave'){
    const v=retos.get(x.reto)
-   if(!v||v.fin<ahora||v.link!==(x.link===true)||v.sesion!==sesion)return fallo(400,'Solicita otro código.')
+   if(!v||v.fin<ahora||v.recuperar!==(x.op==='clave')||v.link!==(x.link===true)||v.sesion!==sesion)return fallo(400,'Solicita otro código.')
    if(--v.intentos<=0)retos.delete(x.reto)
    if(x.pin!==v.pin)return fallo(400,'Código incorrecto.')
    retos.delete(x.reto);acceso={email:v.email}

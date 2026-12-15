@@ -147,6 +147,24 @@ async function identidad(id,pass,alta){
  if(!res.ok){console.log('Respuesta de Auth',res.status);throw new Aviso(alta?'No se pudo crear el usuario. Prueba otra contraseña.':'Usuario o clave incorrectos.')}
  await res.text()
 }
+// La contraseña vive en Auth bajo el alias interno. Si el perfil aún no tenía clave, se crea.
+async function cambiarClave(id,pass){
+ const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+ const [auth]=await db.unsafe('select id from auth.users where email=$1',['jugador-'+id+'@example.com'])
+ if(!auth)return identidad(id,pass,true)
+ const res=await fetch(Deno.env.get('SUPABASE_URL')+'/auth/v1/admin/users/'+auth.id,{method:'PUT',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({password:pass})})
+ if(!res.ok){console.log('Respuesta de Auth',res.status);throw new Aviso('No se pudo cambiar la contraseña. Prueba con otra distinta.')}
+ await res.text()
+}
+// Quita de Auth el alias interno de una cuenta borrada. Las cuentas que solo entran con Google no tienen alias.
+async function borrarIdentidad(id){
+ const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+ const [auth]=await db.unsafe('select id from auth.users where email=$1',['jugador-'+id+'@example.com'])
+ if(!auth)return
+ const res=await fetch(Deno.env.get('SUPABASE_URL')+'/auth/v1/admin/users/'+auth.id,{method:'DELETE',headers:{apikey:key,Authorization:'Bearer '+key}})
+ if(!res.ok){console.log('Respuesta de Auth',res.status);throw new Aviso('No se pudo borrar la cuenta. Inténtalo de nuevo.')}
+ await res.text()
+}
 async function procesar(input,token,prueba){
  const {op,name,pass,bet,code}=input,now=Date.now()
  const fila=async(sql,...p)=>(await db.unsafe(sql,p))[0]
@@ -183,6 +201,18 @@ async function procesar(input,token,prueba){
   }
   cookie=uuid()+uuid();token=await digest(cookie)
   await db.unsafe('update caida.users set token=$1,expires=$2 where id=$3',[token,now+2592000000,id])
+ }
+ // Recuperación: el puente ya comprobó el código enviado al correo. Aquí solo se fija la clave nueva y se abre sesión.
+ if(op==='clave'){
+  const email=prueba?.email
+  check(typeof email==='string'&&email,'Verificación pendiente. Solicita otro código.')
+  check(typeof pass==='string'&&pass.length>=8&&pass.length<=128,'Contraseña de 8 a 128 caracteres.')
+  const dueno=await fila('select id from caida.users where email=$1 and pass',email)
+  check(dueno,'No hay ninguna cuenta con este correo. Puedes crear una nueva.')
+  await cambiarClave(dueno.id,pass)
+  // La sesión nueva sustituye a cualquier otra que siguiera abierta con la clave anterior.
+  cookie=uuid()+uuid();token=await digest(cookie)
+  await db.unsafe('update caida.users set clave=true,token=$1,expires=$2 where id=$3',[token,now+2592000000,dueno.id])
  }
  if(op==='register')throw new Aviso('Actualiza la página para registrarte por correo.')
  if(['login','guest'].includes(op)){
@@ -252,6 +282,31 @@ async function procesar(input,token,prueba){
 if(op==='logout'){
   check(!row,'Termina la partida antes de salir.')
   await q('UPDATE users SET token=NULL WHERE id=?',id).run();return [{},'']
+ }
+ // Cambio de apodo con las reglas del alta. Las partidas ya jugadas conservan el nombre con el que se jugaron.
+ if(op==='apodo'){
+  check(u.pass,'Crea una cuenta para elegir tu apodo.')
+  check(!row,'Termina la partida antes de cambiar el apodo.')
+  check(typeof name==='string'&&/^[a-zA-Z0-9_]{3,16}$/.test(name),'Apodo inválido. Usa de 3 a 16 letras, números o guiones bajos.')
+  check(!await one('select id from users where lower(name)=lower(?) and id<>?',name,id),'Apodo ocupado. Elige otro.')
+  // Si dos personas piden el mismo apodo a la vez, el índice único rechaza a la segunda.
+  await q('UPDATE users SET name=? WHERE id=?',name,id).run().catch(e=>{throw e.code==='23505'?new Aviso('Apodo ocupado. Elige otro.'):e})
+  u.name=name
+ }
+ // Baja: el perfil se vacía y pierde todo acceso. Las partidas se conservan porque son también el historial y el saldo de los rivales.
+ if(op==='baja'){
+  check(u.pass,'Este perfil no tiene una cuenta que borrar.')
+  check(!row,'Termina la partida antes de borrar la cuenta.')
+  check(input.confirma===u.name,'Escribe tu apodo tal como aparece para confirmar.')
+  if(u.clave){
+   check(typeof pass==='string'&&pass.length>=8&&pass.length<=128,'Escribe tu contraseña.')
+   await identidad(id,pass,false).catch(e=>{throw e instanceof Aviso?new Aviso('Contraseña incorrecta.'):e})
+  }
+  await q('DELETE FROM inventory WHERE owner=?',id).run()
+  await q("UPDATE users SET name=?,pass=false,clave=false,token=NULL,expires=0,email=NULL,google_id=NULL,bonus=0,look='{}' WHERE id=?",'borrado-'+id,id).run()
+  // La identidad de Auth se quita al final: si falla, la transacción se deshace y la cuenta sigue intacta.
+  await borrarIdentidad(id)
+  return [{},'']
  }
  if(['bot','quick','room','join'].includes(op)){
   check(!row&&[0,50,100,250].includes(bet)&&stats.coins>=bet,'Comprueba tu saldo y tus mesas abiertas.')
